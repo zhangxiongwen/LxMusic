@@ -1,121 +1,98 @@
-import { AppState, Dimensions, NativeEventEmitter, NativeModules, Platform, Share } from 'react-native'
+import { AppState, BackHandler, Dimensions, NativeEventEmitter, NativeModules, Platform } from 'react-native'
 
-const { SettingsManager, UtilsModule } = NativeModules
+const { UtilsModule } = NativeModules
+const isIOS = Platform.OS === 'ios'
 
-interface UtilsEventModule {
-  addListener: (eventName: string) => void
-  removeListeners: (count: number) => void
+// UtilsModule 在 iOS/Android 均有原生实现（见 ios/AppDelegate.mm）。
+// 以下导出对 iOS 上不存在/不适用的方法做平台守卫，统一降级以避免调用 undefined。
+
+// iOS 无 UtilsModule 原生实现，所有导出在 iOS 上安全降级，避免调用 undefined 崩溃。
+
+export const exitApp = (): void => {
+  // iOS 退出应用须走 RN 标准出口（BackHandler.exitApp 在 iOS 为 no-op，符合 App Store 规范）
+  BackHandler.exitApp()
 }
 
-const unsupportedError = (feature: string) => new Error(`${feature} is not supported on ${Platform.OS}`)
-const createEmitter = () => UtilsModule && typeof UtilsModule.addListener == 'function' && typeof UtilsModule.removeListeners == 'function'
-  ? new NativeEventEmitter(UtilsModule as UtilsEventModule)
-  : null
+export const getSupportedAbis = isIOS
+  ? (async (): Promise<string[]> => [])
+  : (UtilsModule.getSupportedAbis as () => Promise<string[]>)
 
-export const exitApp = () => {
-  if (typeof UtilsModule?.exitApp == 'function') UtilsModule.exitApp()
-}
-
-export const getSupportedAbis = async(): Promise<string[]> => {
-  if (typeof UtilsModule?.getSupportedAbis == 'function') return UtilsModule.getSupportedAbis()
-  return Platform.OS == 'ios' ? ['arm64'] : []
-}
-
-export const installApk = async(filePath: string, fileProviderAuthority: string) => {
-  if (typeof UtilsModule?.installApk == 'function') return UtilsModule.installApk(filePath, fileProviderAuthority)
-  throw unsupportedError('installApk')
-}
-
+export const installApk = isIOS
+  ? (_filePath: string, _fileProviderAuthority: string): void => {}
+  : (filePath: string, fileProviderAuthority: string) =>
+      UtilsModule.installApk(filePath, fileProviderAuthority)
 
 export const screenkeepAwake = () => {
   if (global.lx.isScreenKeepAwake) return
   global.lx.isScreenKeepAwake = true
-  UtilsModule?.screenkeepAwake?.()
+  // iOS/Android 均有 UtilsModule.screenkeepAwake 原生实现（iOS 用 idleTimerDisabled 保持常亮）
+  UtilsModule.screenkeepAwake?.()
 }
 export const screenUnkeepAwake = () => {
-  // console.log('screenUnkeepAwake')
   if (!global.lx.isScreenKeepAwake) return
   global.lx.isScreenKeepAwake = false
-  UtilsModule?.screenUnkeepAwake?.()
+  UtilsModule.screenUnkeepAwake?.()
 }
 
-export const getWIFIIPV4Address = async(): Promise<string> => {
-  if (typeof UtilsModule?.getWIFIIPV4Address == 'function') return UtilsModule.getWIFIIPV4Address()
-  return ''
+export const getWIFIIPV4Address = isIOS
+  ? (async (): Promise<string> => '')
+  : (UtilsModule.getWIFIIPV4Address as () => Promise<string>)
+
+export const getDeviceName = async (): Promise<string> => {
+  if (isIOS) return 'iPhone'
+  return UtilsModule.getDeviceName().then((deviceName: string) => deviceName || 'Unknown')
 }
 
-export const getDeviceName = async(): Promise<string> => {
-  if (typeof UtilsModule?.getDeviceName == 'function') {
-    return UtilsModule.getDeviceName().then((deviceName: string) => deviceName || 'Unknown')
-  }
-  // @ts-expect-error
-  return Platform.constants?.Model || (Platform.OS == 'ios' ? 'iPhone' : 'Unknown')
-}
+export const isNotificationsEnabled = isIOS
+  ? (async (): Promise<boolean> => true)
+  : (UtilsModule.isNotificationsEnabled as () => Promise<boolean>)
 
-export const isNotificationsEnabled = async(): Promise<boolean> => {
-  if (typeof UtilsModule?.isNotificationsEnabled == 'function') return UtilsModule.isNotificationsEnabled()
-  return true
-}
+export const requestNotificationPermission = async () =>
+  new Promise<boolean>((resolve) => {
+    if (isIOS) {
+      // iOS 走系统标准通知授权，此处视为已授权（具体授权由系统弹窗处理）
+      resolve(true)
+      return
+    }
+    let subscription = AppState.addEventListener('change', (state) => {
+      if (state != 'active') return
+      subscription.remove()
+      setTimeout(() => {
+        void isNotificationsEnabled().then(resolve)
+      }, 1000)
+    })
+    UtilsModule.openNotificationPermissionActivity().then((result: boolean) => {
+      if (result) return
+      subscription.remove()
+      resolve(false)
+    })
+  })
 
-export const requestNotificationPermission = async() => new Promise<boolean>((resolve) => {
-  if (typeof UtilsModule?.openNotificationPermissionActivity != 'function') {
-    resolve(true)
+export const shareText = async (shareTitle: string, title: string, text: string): Promise<void> => {
+  if (isIOS) {
+    // iOS 使用系统分享面板由调用方兜底（Alert），此处不调用不存在的原生模块
     return
   }
-  let subscription = AppState.addEventListener('change', (state) => {
-    if (state != 'active') return
-    subscription.remove()
-    setTimeout(() => {
-      void isNotificationsEnabled().then(resolve)
-    }, 1000)
-  })
-  UtilsModule.openNotificationPermissionActivity().then((result: boolean) => {
-    if (result) return
-    subscription.remove()
-    resolve(false)
-  })
-})
+  UtilsModule.shareText(shareTitle, title, text)
+}
 
-export const shareText = async(shareTitle: string, title: string, text: string): Promise<void> => {
-  if (typeof UtilsModule?.shareText == 'function') {
-    UtilsModule.shareText(shareTitle, title, text)
-    return
+export const getSystemLocales = async (): Promise<string> => {
+  if (isIOS) {
+    try {
+      // RN 0.7x 提供 SettingsManager；旧版本回退到本地化
+      const SettingsManager = (NativeModules as any).SettingsManager
+      if (SettingsManager?.settings?.AppleLocale) return SettingsManager.settings.AppleLocale as string
+      if (SettingsManager?.settings?.AppleLanguages?.[0]) return SettingsManager.settings.AppleLanguages[0] as string
+    } catch {}
+    return 'zh-CN'
   }
-  await Share.share({
-    title,
-    message: text,
-  }, {
-    subject: shareTitle,
-  })
+  return UtilsModule.getSystemLocales()
 }
 
-export const shareFile = async(shareTitle: string, filePath: string): Promise<void> => {
-  const url = filePath.startsWith('file://') ? filePath : `file://${filePath}`
-  await Share.share({
-    title: shareTitle,
-    url,
-  }, {
-    subject: shareTitle,
-  })
-}
-
-export const getSystemLocales = async(): Promise<string> => {
-  if (typeof UtilsModule?.getSystemLocales == 'function') return UtilsModule.getSystemLocales()
-
-  const locale = SettingsManager?.settings?.AppleLocale ||
-    SettingsManager?.settings?.AppleLanguages?.[0] ||
-    Intl.DateTimeFormat().resolvedOptions().locale ||
-    ''
-  return typeof locale == 'string'
-    ? locale.replace(/-/g, '_').toLowerCase()
-    : ''
-}
-
-export const onScreenStateChange = (handler: (state: 'ON' | 'OFF') => void): () => void => {
-  const eventEmitter = createEmitter()
-  if (!eventEmitter) return () => {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-  const eventListener = eventEmitter.addListener('screen-state', event => {
+export const onScreenStateChange = (handler: (state: 'ON' | 'OFF') => void): (() => void) => {
+  if (isIOS) return () => {}
+  const eventEmitter = new NativeEventEmitter(UtilsModule)
+  const eventListener = eventEmitter.addListener('screen-state', (event) => {
     handler(event.state as 'ON' | 'OFF')
   })
 
@@ -124,64 +101,30 @@ export const onScreenStateChange = (handler: (state: 'ON' | 'OFF') => void): () 
   }
 }
 
-export const onHeadphonesDisconnected = (handler: () => void): () => void => {
-  const eventEmitter = createEmitter()
-  if (!eventEmitter) return () => {}
-  const eventListener = eventEmitter.addListener('headphones-disconnected', () => {
-    handler()
-  })
-
-  return () => {
-    eventListener.remove()
+export const getWindowSize = async (): Promise<{ width: number; height: number }> => {
+  // iOS 未实现 UtilsModule.getWindowSize，回退到 Dimensions（返回逻辑像素的物理像素当量）
+  if (Platform.OS !== 'android' || !UtilsModule?.getWindowSize) {
+    const { width, height, scale } = Dimensions.get('window')
+    return { width: width * scale, height: height * scale }
   }
+  return UtilsModule.getWindowSize()
 }
 
-export const onRemoteCommand = (handler: (event: {
-  command: 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'seek'
-  position?: number
-}) => void): () => void => {
-  const eventEmitter = createEmitter()
-  if (!eventEmitter) return () => {}
-  const eventListener = eventEmitter.addListener('remote-command', event => {
-    handler(event as {
-      command: 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'seek'
-      position?: number
-    })
-  })
-
-  return () => {
-    eventListener.remove()
-  }
+export const getCutoutLeftPx = async (): Promise<number> => {
+  // 仅安卓有刘海（挖孔屏）偏移概念；iOS 使用安全区，无需额外偏移
+  if (Platform.OS !== 'android' || !UtilsModule?.getCutoutLeftPx) return 0
+  return UtilsModule.getCutoutLeftPx()
 }
 
-export const getWindowSize = async(): Promise<{ width: number, height: number }> => {
-  if (typeof UtilsModule?.getWindowSize == 'function') return UtilsModule.getWindowSize()
-
-  const window = Dimensions.get('window')
-  return {
-    width: Math.round(window.width * window.scale),
-    height: Math.round(window.height * window.scale),
-  }
-}
-
-export const onWindowSizeChange = (handler: (size: { width: number, height: number }) => void): () => void => {
-  if (typeof UtilsModule?.listenWindowSizeChanged != 'function') {
-    const subscription = Dimensions.addEventListener('change', ({ window }) => {
-      handler({
-        width: Math.round(window.width * window.scale),
-        height: Math.round(window.height * window.scale),
-      })
-    })
-    return () => {
-      subscription.remove()
-    }
-  }
-
+export const onWindowSizeChange = (
+  handler: (size: { width: number; height: number }) => void
+): (() => void) => {
+  if (isIOS) return () => {}
   UtilsModule.listenWindowSizeChanged()
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+
   const eventEmitter = new NativeEventEmitter(UtilsModule)
-  const eventListener = eventEmitter.addListener('screen-size-changed', event => {
-    handler(event as { width: number, height: number })
+  const eventListener = eventEmitter.addListener('screen-size-changed', (event) => {
+    handler(event as { width: number; height: number })
   })
 
   return () => {
@@ -189,26 +132,57 @@ export const onWindowSizeChange = (handler: (size: { width: number, height: numb
   }
 }
 
-export const isIgnoringBatteryOptimization = async(): Promise<boolean> => {
-  if (typeof UtilsModule?.isIgnoringBatteryOptimization == 'function') return UtilsModule.isIgnoringBatteryOptimization()
-  return true
+export const onRemoteCommand = (
+  handler: (event: { command: string; position?: number }) => void
+): (() => void) => {
+  if (!isIOS) return () => {}
+  // iOS：原生 UtilsModule 会监听 MPRemoteCommandCenter 并把命令通过 remote-command 事件转发给 JS
+  const eventEmitter = new NativeEventEmitter(UtilsModule)
+  const eventListener = eventEmitter.addListener('remote-command', (event) => {
+    handler(event as { command: string; position?: number })
+  })
+  return () => {
+    eventListener.remove()
+  }
 }
 
-export const requestIgnoreBatteryOptimization = async() => new Promise<boolean>((resolve) => {
-  if (typeof UtilsModule?.requestIgnoreBatteryOptimization != 'function') {
-    resolve(true)
-    return
-  }
-  let subscription = AppState.addEventListener('change', (state) => {
-    if (state != 'active') return
-    subscription.remove()
-    setTimeout(() => {
-      void isIgnoringBatteryOptimization().then(resolve)
-    }, 1000)
+export const isIgnoringBatteryOptimization = async (): Promise<boolean> => {
+  if (isIOS) return true
+  return UtilsModule.isIgnoringBatteryOptimization()
+}
+
+export const requestIgnoreBatteryOptimization = async () =>
+  new Promise<boolean>((resolve) => {
+    if (isIOS) {
+      resolve(true)
+      return
+    }
+    let subscription = AppState.addEventListener('change', (state) => {
+      if (state != 'active') return
+      subscription.remove()
+      setTimeout(() => {
+        void isIgnoringBatteryOptimization().then(resolve)
+      }, 1000)
+    })
+    UtilsModule.requestIgnoreBatteryOptimization().then((result: boolean) => {
+      if (result) return
+      subscription.remove()
+      resolve(false)
+    })
   })
-  UtilsModule.requestIgnoreBatteryOptimization().then((result: boolean) => {
-    if (result) return
-    subscription.remove()
-    resolve(false)
-  })
-})
+
+// UI_MODE_TYPE_NORMAL = 1；iOS 无车机模式概念，直接返回普通模式
+export const getUiMode = isIOS
+  ? (async (): Promise<number> => 1)
+  : (UtilsModule.getUiMode as () => Promise<number>)
+
+export const adjustSystemMediaVolume = (direction: 'up' | 'down'): Promise<void> => {
+  if (isIOS) return Promise.resolve() // iOS 音量由系统侧键控制，无原生接口
+  return UtilsModule.adjustSystemMediaVolume(direction)
+}
+
+export const setScreenOrientation = (orientation: 'landscape' | 'portrait' | 'auto'): void => {
+  // iOS 无 UtilsModule.setScreenOrientation，横屏锁定由 RNN 的 layout.orientation 配置处理
+  if (isIOS) return
+  UtilsModule.setScreenOrientation(orientation)
+}

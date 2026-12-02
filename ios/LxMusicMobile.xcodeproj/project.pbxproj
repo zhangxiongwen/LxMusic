@@ -19,10 +19,9 @@
 		7699B88040F8A987B510C191 /* libPods-LxMusicMobile-LxMusicMobileTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 19F6CBCC0A4E27FBF8BF4A61 /* libPods-LxMusicMobile-LxMusicMobileTests.a */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		CA1D0E01A0F340D5B1E6A010 /* CarPlaySceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E00A0F340D5B1E6A010 /* CarPlaySceneDelegate.m */; };
-		CA1D0E06A0F340D5B1E6A010 /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E05A0F340D5B1E6A010 /* SceneDelegate.m */; };
+		CA1D0E03A0F340D5B1E6A010 /* CarPlay.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CA1D0E02A0F340D5B1E6A010 /* CarPlay.framework */; };
 		CA1D0E08A0F340D5B1E6A010 /* LXCarPlayManager.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E09A0F340D5B1E6A010 /* LXCarPlayManager.m */; };
 		CA1D0E0AA0F340D5B1E6A010 /* CarPlayModule.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E0BA0F340D5B1E6A010 /* CarPlayModule.m */; };
-		CA1D0E03A0F340D5B1E6A010 /* CarPlay.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CA1D0E02A0F340D5B1E6A010 /* CarPlay.framework */; };
 		E49C8CAAFBE18BE977DF9A91 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 992154EBEA6386B1702321EF /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -49,7 +48,7 @@
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = LxMusicMobile/Info.plist; sourceTree = "<group>"; };
 		13B07FB71A68108700A75B9A /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = main.m; path = LxMusicMobile/main.m; sourceTree = "<group>"; };
 		19F6CBCC0A4E27FBF8BF4A61 /* libPods-LxMusicMobile-LxMusicMobileTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-LxMusicMobile-LxMusicMobileTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		22D0B000A0F340D5B1E6A003 /* user-api-preload.js */ = {isa = PBXFileReference; lastKnownFileType = text.javascript; name = "user-api-preload.js"; path = "../android/app/src/main/assets/script/user-api-preload.js"; sourceTree = "<group>"; };
+		22D0B000A0F340D5B1E6A003 /* user-api-preload.js */ = {isa = PBXFileReference; lastKnownFileType = text.javascript; name = "user-api-preload.js"; path = "LxMusicMobile/user-api-preload.js"; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-LxMusicMobile.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LxMusicMobile.debug.xcconfig"; path = "Target Support Files/Pods-LxMusicMobile/Pods-LxMusicMobile.debug.xcconfig"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-LxMusicMobile.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LxMusicMobile.release.xcconfig"; path = "Target Support Files/Pods-LxMusicMobile/Pods-LxMusicMobile.release.xcconfig"; sourceTree = "<group>"; };
 		5B7EB9410499542E8C5724F5 /* Pods-LxMusicMobile-LxMusicMobileTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LxMusicMobile-LxMusicMobileTests.debug.xcconfig"; path = "Target Support Files/Pods-LxMusicMobile-LxMusicMobileTests/Pods-LxMusicMobile-LxMusicMobileTests.debug.xcconfig"; sourceTree = "<group>"; };
@@ -64,8 +63,8 @@
 		CA1D0E05A0F340D5B1E6A010 /* SceneDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = SceneDelegate.m; path = LxMusicMobile/SceneDelegate.m; sourceTree = "<group>"; };
 		CA1D0E07A0F340D5B1E6A010 /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = LxMusicMobile/SceneDelegate.h; sourceTree = "<group>"; };
 		CA1D0E09A0F340D5B1E6A010 /* LXCarPlayManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = LXCarPlayManager.m; path = LxMusicMobile/LXCarPlayManager.m; sourceTree = "<group>"; };
-		CA1D0E0CA0F340D5B1E6A010 /* LXCarPlayManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = LXCarPlayManager.h; path = LxMusicMobile/LXCarPlayManager.h; sourceTree = "<group>"; };
 		CA1D0E0BA0F340D5B1E6A010 /* CarPlayModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = CarPlayModule.m; path = LxMusicMobile/CarPlayModule.m; sourceTree = "<group>"; };
+		CA1D0E0CA0F340D5B1E6A010 /* LXCarPlayManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = LXCarPlayManager.h; path = LxMusicMobile/LXCarPlayManager.h; sourceTree = "<group>"; };
 		CA1D0E0DA0F340D5B1E6A010 /* CarPlayModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = CarPlayModule.h; path = LxMusicMobile/CarPlayModule.h; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -317,13 +316,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile/Pods-LxMusicMobile-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile/Pods-LxMusicMobile-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -382,13 +377,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile-LxMusicMobileTests/Pods-LxMusicMobile-LxMusicMobileTests-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile-LxMusicMobileTests/Pods-LxMusicMobile-LxMusicMobileTests-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -403,13 +394,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile/Pods-LxMusicMobile-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile/Pods-LxMusicMobile-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -424,13 +411,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile-LxMusicMobileTests/Pods-LxMusicMobile-LxMusicMobileTests-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-LxMusicMobile-LxMusicMobileTests/Pods-LxMusicMobile-LxMusicMobileTests-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -454,7 +437,6 @@
 			files = (
 				13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */,
 				CA1D0E01A0F340D5B1E6A010 /* CarPlaySceneDelegate.m in Sources */,
-				CA1D0E06A0F340D5B1E6A010 /* SceneDelegate.m in Sources */,
 				CA1D0E08A0F340D5B1E6A010 /* LXCarPlayManager.m in Sources */,
 				CA1D0E0AA0F340D5B1E6A010 /* CarPlayModule.m in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
@@ -654,7 +636,10 @@
 					"-DFOLLY_USE_LIBCPP=1",
 					"-DFOLLY_CFG_NO_COROUTINES=1",
 				);
-				OTHER_LDFLAGS = "$(inherited)  ";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
 				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
 				SDKROOT = iphoneos;
 				USE_HERMES = true;
@@ -722,7 +707,10 @@
 					"-DFOLLY_USE_LIBCPP=1",
 					"-DFOLLY_CFG_NO_COROUTINES=1",
 				);
-				OTHER_LDFLAGS = "$(inherited)  ";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
 				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
 				SDKROOT = iphoneos;
 				USE_HERMES = true;

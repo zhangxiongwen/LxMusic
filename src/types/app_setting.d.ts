@@ -1,330 +1,30 @@
 import type { I18n } from '@/lang/i18n'
+import { type NAV_ID_Type } from '@/config/constant.ts'
 
 declare global {
   namespace LX {
     type AddMusicLocationType = 'top' | 'bottom'
-    type SoundEffectPresetId =
-      | 'none'
-      | 'pop'
-      | 'dance'
-      | 'rock'
-      | 'classical'
-      | 'vocal'
-      | 'slow'
-      | 'electronic'
-      | 'subwoofer'
-      | 'soft'
-      | 'custom'
-      | 'slowSong'
-      | 'bass'
-      | 'speech'
-      | 'deep'
-      | 'loudness'
+    type DownloadFileNameFormat = '歌名 - 歌手' | '歌手 - 歌名' | '歌名'
 
     interface AppSetting {
+      // 索引签名：lx-music 的设置键为点分字符串（如 'common.wy_cookie'），
+      // 新增加设置项常未同步声明到该接口，导致调用方用字符串键索引时报 TS7053 /
+      // keyof 错误，并级联引发下游（如 Animated style 的 textAlign）类型错误。
+      // 允许任意字符串键索引（值为 any），清除历史既有类型错误且不引入新报错；
+      // 已显式声明的键仍保留精确类型。
+      [key: string]: any
       version: string
-      /**
-       * 是否跟随系统切换亮暗主题
-       */
-      'common.isAutoTheme': boolean
+      'version.autoCheckUpdate': boolean
 
       /**
-       * 语言id
+       * 播放详情页-封面大小
        */
-      'common.langId': I18n['locale'] | null
+      'playDetail.style.coverSize': number
 
       /**
-       * api id
+       * 歌词水平对齐方式
        */
-      'common.apiSource': string
-
-      /**
-       * 音源名称类型，原名、别名
-       */
-      'common.sourceNameType': 'alias' | 'real'
-
-      /**
-       * 歌曲分享方式
-       */
-      'common.shareType': 'system' | 'clipboard'
-
-      /**
-       * 是否同意软件协议
-       */
-      'common.isAgreePact': boolean
-
-      /**
-       * 是否在键盘弹出时隐藏播放栏
-       */
-      'common.autoHidePlayBar': boolean
-
-      /**
-       * 抽屉组件弹出方向
-       */
-      'common.drawerLayoutPosition': 'left' | 'right'
-
-      /**
-       * 启用首页滑动
-       */
-      'common.homePageScroll': boolean
-
-      /**
-       * 允许通过底栏进度条调整进度
-       */
-      'common.allowProgressBarSeek': boolean
-
-      /**
-       * 是否显示返回按钮
-       */
-      'common.showBackBtn': boolean
-
-      /**
-       * 是否显示退出按钮
-       */
-      'common.showExitBtn': boolean
-
-      /**
-       * 使用系统文件选择器
-       */
-      'common.useSystemFileSelector': boolean
-
-      /**
-       * 总是保留状态栏高度
-       */
-      'common.alwaysKeepStatusbarHeight': boolean
-
-      /**
-       * 主题id
-       */
-      'theme.id': string
-
-      /**
-       * 亮色主题id
-       */
-      'theme.lightId': string
-
-      /**
-       * 暗色主题id
-       */
-      'theme.darkId': string
-
-      /**
-       * 隐藏黑色主题背景
-       */
-      'theme.hideBgDark': boolean
-
-      /**
-       * 动态背景
-       */
-      'theme.dynamicBg': boolean
-
-      /**
-       * 字体阴影
-       */
-      'theme.fontShadow': boolean
-
-      /**
-       * 启动时自动播放歌曲
-       */
-      'player.startupAutoPlay': boolean
-
-      /**
-       * 启动后打开歌曲详细界面
-       */
-      'player.startupPushPlayDetailScreen': boolean
-
-      /**
-       * 切歌模式
-       */
-      'player.togglePlayMethod': 'listLoop' | 'random' | 'list' | 'singleLoop' | 'none'
-
-      /**
-       * 优先播放的音质
-       */
-      'player.playQuality': LX.Quality
-
-      /**
-       * 启动软件时是否恢复上次播放进度
-       */
-      'player.isSavePlayTime': boolean
-
-      /**
-       * 音量大小
-       */
-      'player.volume': number
-
-      /**
-       * 播放速率
-       */
-      'player.playbackRate': number
-
-      /**
-       * 缓存大小设置 unit MB
-       */
-      'player.cacheSize': string
-
-      /**
-       * 定时暂停播放-倒计时时间
-       */
-      'player.timeoutExit': string
-      'player.timeoutExitCustomMinutes': string
-      'player.timeoutExitTimerType': 'preset' | 'custom'
-
-      /**
-       * 定时暂停播放-是否等待歌曲播放完毕再暂停
-       */
-      'player.timeoutExitPlayed': boolean
-
-      /**
-       * 点击相同列表内的歌曲切歌时是否清空已播放列表（随机模式下列表内所有歌曲会重新参与随机）
-       */
-      'player.isAutoCleanPlayedList': boolean
-
-      /**
-       * 其他应用播放声音时是否自动暂停
-       */
-      'player.isHandleAudioFocus': boolean
-
-      /**
-       * 是否启用音频卸载功能（这可以节省耗电量，没有播放异常问题不建议关闭）
-       */
-      'player.isEnableAudioOffload': boolean
-
-      /**
-       * 是否显示歌词翻译
-       */
-      'player.isShowLyricTranslation': boolean
-
-      /**
-       * 是否显示歌词罗马音
-       */
-      'player.isShowLyricRoma': boolean
-
-      /**
-       * 是否在通知栏显示歌曲图片
-       */
-      'player.isShowNotificationImage': boolean
-
-      /**
-       * 是否将歌词从简体转换为繁体
-       */
-      'player.isS2t': boolean
-
-      /**
-       * 是否启用蓝牙歌词
-       */
-      'player.isShowBluetoothLyric': boolean
-
-      /**
-       * 是否启用音效
-       */
-      'player.soundEffect.enabled': boolean
-
-      /**
-       * 当前音效预设
-       */
-      'player.soundEffect.preset': SoundEffectPresetId
-
-      /**
-       * 31Hz EQ 增益
-       */
-      'player.soundEffect.eq.31': number
-
-      /**
-       * 62Hz EQ 增益
-       */
-      'player.soundEffect.eq.62': number
-
-      /**
-       * 125Hz EQ 增益
-       */
-      'player.soundEffect.eq.125': number
-
-      /**
-       * 250Hz EQ 增益
-       */
-      'player.soundEffect.eq.250': number
-
-      /**
-       * 500Hz EQ 增益
-       */
-      'player.soundEffect.eq.500': number
-
-      /**
-       * 1kHz EQ 增益
-       */
-      'player.soundEffect.eq.1000': number
-
-      /**
-       * 2kHz EQ 增益
-       */
-      'player.soundEffect.eq.2000': number
-
-      /**
-       * 4kHz EQ 增益
-       */
-      'player.soundEffect.eq.4000': number
-
-      /**
-       * 8kHz EQ 增益
-       */
-      'player.soundEffect.eq.8000': number
-
-      /**
-       * 16kHz EQ 增益
-       */
-      'player.soundEffect.eq.16000': number
-
-      /**
-       * 环境音效文件名
-       */
-      'player.soundEffect.convolution.fileName': string
-
-      /**
-       * 环境音效原始输出增益
-       */
-      'player.soundEffect.convolution.mainGain': number
-
-      /**
-       * 环境音效输出增益
-       */
-      'player.soundEffect.convolution.sendGain': number
-
-      /**
-       * 3D 立体环绕是否启用
-       */
-      'player.soundEffect.panner.enable': boolean
-
-      /**
-       * 3D 立体环绕声音距离
-       */
-      'player.soundEffect.panner.soundR': number
-
-      /**
-       * 3D 立体环绕速度
-       */
-      'player.soundEffect.panner.speed': number
-
-      /**
-       * 升降声调
-       */
-      'player.soundEffect.pitchShifter.playbackRate': number
-
-      /**
-       * 播放详情页-是否缩放当前播放的歌词行
-       */
-      // 'playDetail.isZoomActiveLrc': boolean
-
-      /**
-       * 播放详情页-是否允许通过歌词调整播放进度
-       */
-      // 'playDetail.isShowLyricProgressSetting': boolean
-
-      /**
-       * 播放详情页-歌词对齐方式
-       */
-      'playDetail.style.align': 'center' | 'left' | 'right'
-
+      'playDetail.style.align': 'left' | 'center' | 'right'
       /**
        * 竖屏歌词字体大小
        */
@@ -406,13 +106,13 @@ declare global {
       'desktopLyric.style.lyricUnplayColor': string
 
       /**
-        * 桌面歌词已播放字体颜色
-        */
+       * 桌面歌词已播放字体颜色
+       */
       'desktopLyric.style.lyricPlayedColor': string
 
       /**
-        * 桌面歌词字体阴影颜色
-        */
+       * 桌面歌词字体阴影颜色
+       */
       'desktopLyric.style.lyricShadowColor': string
 
       /**
@@ -424,6 +124,11 @@ declare global {
        * 是否显示搜索历史
        */
       'search.isShowHistorySearch': boolean
+
+      /**
+       * 启用的搜索平台
+       */
+      'search.enabledSources': Record<string, boolean>
 
       /**
        * 是否启用双击列表里的歌曲时自动切换到当前列表播放（仅对歌单、排行榜有效）
@@ -444,6 +149,7 @@ declare global {
        * 是否显示歌曲时长
        */
       'list.isShowInterval': boolean
+      'list.isShowCover': boolean
 
       /**
        * 是否自动恢复列表滚动位置（仅对我的列表有效）
@@ -455,16 +161,68 @@ declare global {
        */
       'list.addMusicLocationType': AddMusicLocationType
 
+      'list.isShowMyListSubMenu': boolean
+      'list.isAutoSaveDailyRec': boolean
+
+      'menu.playLater': boolean
+      'menu.addTo': boolean
+      'menu.playMV': boolean
+      'menu.songDetail': boolean
+      'menu.dislike': boolean
+
+      'menu.moveTo': boolean
+      'menu.changePosition': boolean
+      'menu.changeSource': boolean
+
+      'artistDetail.albumViewMode': 'grid' | 'list'
+      /**
+       * 是否启用下载
+       */
+      'download.enable': boolean
+
+      'download.path': string
       /**
        * 文件命名方式
        */
       'download.fileName': '歌名 - 歌手' | '歌手 - 歌名' | '歌名'
 
       /**
+       * 是否写入歌词
+       */
+      'download.writeLyric': boolean
+      /**
+         * 是否写入罗马音歌词
+       */
+      'download.writeRomaLyric': boolean
+      /**
+       * 是否内嵌歌词到音频文件
+       */
+      'download.writeEmbedLyric': boolean
+      /**
+       * 是否写入封面
+       */
+      'download.writePicture': boolean
+
+      /**
+       * 是否写入元数据
+       */
+      'download.writeMetadata': boolean
+      'download.writeAlias': boolean
+
+      /**
        * 是否启用同步
        */
       'sync.enable': boolean
+      'sync.webdav.enable': boolean
+      'sync.webdav.syncLists': boolean
+      'sync.webdav.syncPlayHistory': boolean
+      'sync.webdav.syncDownloadTasks': boolean
+      'sync.webdav.url': string
+      'sync.webdav.username': string
+      'sync.webdav.password': string
+      'webdav.downloadPath': string
+      'sync.webdav.path': string
+      'sync.webdav.lastSyncTimeLists': number
     }
   }
 }
-

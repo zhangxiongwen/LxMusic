@@ -83,6 +83,24 @@ export const selectFile = async(options: OpenDocumentOptions): Promise<OpenDocum
   if (!isSystemFileSelectorSupported) throw unsupportedError('File selection')
   return FilePickerModule.openDocument(options) as Promise<OpenDocumentResult>
 }
+export const selectFolder = async(): Promise<{ path: string }> => {
+  if (!isSystemFileSelectorSupported || typeof FilePickerModule?.selectFolder !== 'function') {
+    throw unsupportedError('Folder selection')
+  }
+  const result = await (FilePickerModule.selectFolder() as Promise<{ path: string }>)
+  const folderPath = result?.path ?? ''
+  // 仅允许选择应用沙盒内的目录（可在“文件”App 中访问）。沙盒外目录无法持久写入（需安全作用域书签），故拒绝。
+  if (!folderPath || !folderPath.startsWith(privateStorageDirectoryPath)) {
+    throw new Error('请选择应用目录内的文件夹（可在“文件”App 的 LX-Y Music 中访问）')
+  }
+  return result
+}
+export const shareFile = async(path: string): Promise<void> => {
+  if (!isSystemFileSelectorSupported || typeof FilePickerModule?.shareFile !== 'function') {
+    throw unsupportedError('File sharing')
+  }
+  return FilePickerModule.shareFile(path) as Promise<void>
+}
 export const removeManagedFolder = async(_path: string) => {
   throw unsupportedError('Managed folder removal')
 }
@@ -110,6 +128,9 @@ export const stat = async(path: string): Promise<FileType> => {
 export const hash = async(path: string, algorithm: HashAlgorithm) => RNFS.hash(normalizePath(path), algorithm)
 
 export const readFile = async(path: string, encoding: Encoding = 'utf8') => RNFS.readFile(normalizePath(path), encoding)
+export const read = async(path: string, length: number, position: number, encoding: Encoding = 'utf8') =>
+  RNFS.read(normalizePath(path), length, position, encoding)
+
 
 export const moveFile = async(fromPath: string, toPath: string) => RNFS.moveFile(normalizePath(fromPath), normalizePath(toPath))
 export const gzipFile = async(fromPath: string, toPath: string) => {
@@ -155,3 +176,14 @@ export const downloadFile = (url: string, path: string, options: Omit<RNFS.Downl
 export const stopDownload = (jobId: number) => {
   RNFS.stopDownload(jobId)
 }
+
+export const getWebDAVPrivateDirectory = () => {
+  const docDir = privateStorageDirectoryPath
+  if (!docDir || typeof docDir !== 'string') {
+    return `${RNFS.DocumentDirectoryPath}/WebDAV`
+  }
+  return `${docDir}/WebDAV`
+}
+
+export const copyFile = async (fromPath: string, toPath: string) =>
+  RNFS.copyFile(normalizePath(fromPath), normalizePath(toPath))

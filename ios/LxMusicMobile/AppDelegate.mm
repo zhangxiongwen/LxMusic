@@ -501,6 +501,7 @@ static MPNowPlayingPlaybackState LXNowPlayingState = MPNowPlayingPlaybackStateSt
 static BOOL LXIsReceivingRemoteControlEvents = NO;
 static NSString * const LXTrackPlayerLifecycleNotificationName = @"LXTrackPlayerLifecycle";
 static id LXTrackPlayerLifecycleObserver = nil;
+static id LXNowPlayingApplicationObserver = nil;
 static NSString * const LXRemoteCommandNotificationName = @"LXRemoteCommand";
 static BOOL LXRemoteCommandHandlersInstalled = NO;
 
@@ -575,7 +576,8 @@ static void LXSyncRemoteCommandAvailability(void) {
   BOOL isPlaying = LXNowPlayingState == MPNowPlayingPlaybackStatePlaying;
   commandCenter.playCommand.enabled = !isPlaying;
   commandCenter.pauseCommand.enabled = isPlaying;
-  commandCenter.togglePlayPauseCommand.enabled = NO;
+  // 控制中心合并的「播放/暂停」按钮对应 togglePlayPauseCommand，必须启用，否则按钮灰置不可点
+  commandCenter.togglePlayPauseCommand.enabled = YES;
   commandCenter.nextTrackCommand.enabled = YES;
   commandCenter.previousTrackCommand.enabled = YES;
   commandCenter.changePlaybackPositionCommand.enabled = YES;
@@ -686,6 +688,15 @@ static NSNumber *LXNowPlayingDefaultPlaybackRateValue(void) {
 static void LXSetNowPlayingPlaybackState(MPNowPlayingPlaybackState state, NSDictionary *options) {
   LXNowPlayingState = state;
 
+  // 播放事件可能早于歌曲元数据到达。不要把只有 playbackRate、没有标题的
+  // 空字典发布给 MPNowPlayingInfoCenter：iOS 27 Beta 7 会把它识别成“未在播放”，
+  // 且后续补写元数据不一定重新显示控制中心媒体卡片。先缓存状态，等
+  // LXSetNowPlayingInfo 写入有效标题后再统一发布。
+  NSString *existingTitle = [LXNowPlayingInfoCache[MPMediaItemPropertyTitle] isKindOfClass:[NSString class]]
+    ? LXNowPlayingInfoCache[MPMediaItemPropertyTitle]
+    : nil;
+  if (existingTitle.length == 0) return;
+
   NSMutableDictionary *info = LXNowPlayingMutableInfo();
   NSDictionary *stateOptions = options ?: @{};
   NSNumber *elapsedTime = [stateOptions[@"elapsedTime"] isKindOfClass:[NSNumber class]] ? stateOptions[@"elapsedTime"] : nil;
@@ -730,10 +741,20 @@ static void LXHandleTrackPlayerLifecycleNotification(NSNotification *notificatio
 }
 
 static void LXRegisterTrackPlayerLifecycleObserver(void) {
-  if (LXTrackPlayerLifecycleObserver != nil) return;
-  LXTrackPlayerLifecycleObserver = [[NSNotificationCenter defaultCenter] addObserverForName:LXTrackPlayerLifecycleNotificationName object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
-    LXHandleTrackPlayerLifecycleNotification(note);
-  }];
+  if (LXTrackPlayerLifecycleObserver == nil) {
+    LXTrackPlayerLifecycleObserver = [[NSNotificationCenter defaultCenter] addObserverForName:LXTrackPlayerLifecycleNotificationName object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
+      LXHandleTrackPlayerLifecycleNotification(note);
+    }];
+  }
+
+  if (LXNowPlayingApplicationObserver == nil) {
+    LXNowPlayingApplicationObserver = [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification * _Nonnull note) {
+      if (LXNowPlayingInfoCache.count == 0) return;
+      // iOS 27 Beta 7 可能在应用切换/控制中心展开后丢弃当前媒体会话；
+      // 重新提交缓存并同步状态可让控制中心恢复歌曲信息和播放按钮。
+      LXApplyNowPlayingInfo();
+    }];
+  }
 }
 
 static void LXSetNowPlayingInfo(NSDictionary *metadata) {
@@ -745,7 +766,6 @@ static void LXSetNowPlayingInfo(NSDictionary *metadata) {
   NSNumber *duration = [metadata[@"duration"] isKindOfClass:[NSNumber class]] ? metadata[@"duration"] : nil;
   NSNumber *elapsedTime = [metadata[@"elapsedTime"] isKindOfClass:[NSNumber class]] ? metadata[@"elapsedTime"] : nil;
   NSNumber *playbackRate = [metadata[@"playbackRate"] isKindOfClass:[NSNumber class]] ? metadata[@"playbackRate"] : nil;
-  NSString *artworkPath = [metadata[@"artwork"] isKindOfClass:[NSString class]] ? metadata[@"artwork"] : @"";
 
   if (title != nil) info[MPMediaItemPropertyTitle] = title;
   if (artist != nil) info[MPMediaItemPropertyArtist] = artist;
@@ -755,8 +775,15 @@ static void LXSetNowPlayingInfo(NSDictionary *metadata) {
   info[MPNowPlayingInfoPropertyPlaybackRate] = playbackRate ?: info[MPNowPlayingInfoPropertyPlaybackRate] ?: LXDefaultNowPlayingRate();
   info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = info[MPNowPlayingInfoPropertyDefaultPlaybackRate] ?: LXNowPlayingDefaultPlaybackRateValue();
 
-  LXApplyNowPlayingInfo();
-  LXSetNowPlayingArtwork(artworkPath);
+  // 仅当调用方显式携带 artwork 字段时才更新封面。蓝牙歌词 / 逐行歌词更新只传
+  // { artist: 歌词 }（不含 artwork 键），若仍触发 LXSetNowPlayingArtwork(@"") 会把
+  // 控制中心 / 锁屏封面擦除，表现为“播放中封面闪烁/消失”。不携带时仅重应用信息即可。
+  if (metadata[@"artwork"] != nil) {
+    NSString *artworkPath = [metadata[@"artwork"] isKindOfClass:[NSString class]] ? metadata[@"artwork"] : @"";
+    LXSetNowPlayingArtwork(artworkPath);
+  } else {
+    LXApplyNowPlayingInfo();
+  }
 }
 
 static UIViewController *LXTopViewController(void) {
@@ -788,6 +815,51 @@ static UIViewController *LXTopViewController(void) {
   if (controller == nil) return nil;
   while (controller.presentedViewController != nil) controller = controller.presentedViewController;
   return controller;
+}
+
+// 检测是否仍有 React Native 的 Modal 独立 window 残留（部分 RN 版本把 Modal 渲染在独立 UIWindow 上，
+// 其 rootViewController 为 RCTModalHostViewController）。在原生文件选择器 present 之前需要等它彻底消失，
+// 否则 picker 会被遮挡或 present 到正在释放的 VC 上，表现为“点了没反应”。
+static BOOL LXAnotherRNModalWindowPresent(void) {
+  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+    if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+    UIWindowScene *windowScene = (UIWindowScene *)scene;
+    for (UIWindow *win in windowScene.windows) {
+      if (win.rootViewController != nil &&
+          [NSStringFromClass([win.rootViewController class]) isEqualToString:@"RCTModalHostViewController"]) {
+        return YES;
+      }
+    }
+  }
+  return NO;
+}
+
+// UIDocumentPickerViewController 以独立进程运行。选中/取消并关闭后，应用主窗口可能
+// 不再是 keyWindow，或其 userInteractionEnabled 未被系统恢复，导致整屏无响应（只能重启）。
+// 在关闭完成后显式恢复主窗口为 key 并重新开启交互。
+// 注意：此处仅作为兜底。真正的修复是 JS 侧在调起原生面板前先完整卸载底层 RN Modal
+// （见 UserApiEditModal），使原生面板不会覆盖在仍存在的 RN Modal 之上。
+static void LXEnsureKeyWindow(void) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    UIWindow *mainWindow = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+      if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+      UIWindowScene *windowScene = (UIWindowScene *)scene;
+      for (UIWindow *win in windowScene.windows) {
+        // 对所有窗口恢复交互，避免某个窗口的交互被系统遗留为关闭状态。
+        win.userInteractionEnabled = YES;
+        if (win.rootViewController != nil && win.rootViewController.view != nil) {
+          win.rootViewController.view.userInteractionEnabled = YES;
+        }
+        // 记录首个带 rootViewController 的窗口作为主窗口候选。
+        if (mainWindow == nil) mainWindow = win;
+      }
+    }
+    // 仅当主窗口当前不是 keyWindow 时才切换，避免不必要的 window 层级抖动。
+    if (mainWindow != nil && !mainWindow.isKeyWindow) {
+      [mainWindow makeKeyAndVisible];
+    }
+  });
 }
 
 static NSDictionary *LXFileInfoFromPath(NSString *path) {
@@ -841,8 +913,11 @@ static NSArray<NSString *> *LXDocumentTypesForExtensions(id extTypes) {
     if (!ext.length) continue;
 
     if ([ext isEqualToString:@"js"]) {
+      [types addObject:@"public.javascript"];
+      [types addObject:@"public.source-code"];
       [types addObject:@"com.netscape.javascript-source"];
       [types addObject:@"public.text"];
+      [types addObject:@"public.data"];
       continue;
     }
     if ([ext isEqualToString:@"json"]) {
@@ -2447,7 +2522,7 @@ RCT_EXPORT_MODULE();
   if (@available(iOS 13.0, *)) {
     if (![session setCategory:AVAudioSessionCategoryPlayback
                       mode:AVAudioSessionModeDefault
-        routeSharingPolicy:AVAudioSessionRouteSharingPolicyLongFormAudio
+        routeSharingPolicy:AVAudioSessionRouteSharingPolicyDefault
                    options:0
                      error:error]) return NO;
   } else {
@@ -3688,6 +3763,7 @@ static NSString *LXStreamingFlacDecoderErrorStatusName(FLAC__StreamDecoderErrorS
 @property (nonatomic, copy) NSString *targetPath;
 @property (nonatomic, strong) UIDocumentPickerViewController *pickerController;
 @property (nonatomic, assign) BOOL pickerPresenting;
+@property (nonatomic, assign) BOOL pickerIsFolder;
 @end
 
 @implementation FilePickerModule
@@ -3704,6 +3780,7 @@ RCT_EXPORT_MODULE();
   self.targetPath = nil;
   self.pickerController = nil;
   self.pickerPresenting = NO;
+  self.pickerIsFolder = NO;
 }
 
 - (void)rejectPickerWithCode:(NSString *)code message:(NSString *)message error:(NSError *)error {
@@ -3714,14 +3791,21 @@ RCT_EXPORT_MODULE();
 RCT_REMAP_METHOD(openDocument, openDocument:(NSDictionary *)options resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_main_queue(), ^{
     if (self.pickerController != nil || self.pickerPresenting) {
-      reject(@"picker_busy", @"Another picker is already active", LXError(@"picker_busy", @"Another picker is already active"));
-      return;
-    }
-
-    UIViewController *controller = LXTopViewController();
-    if (controller == nil) {
-      reject(@"picker_present", @"Unable to find a view controller to present file picker", LXError(@"picker_present", @"Unable to find a view controller to present file picker"));
-      return;
+      // 若旧 picker 已不在视图层级（例如之前 present 到了正在消失的 VC 上，delegate 永远不会回调），
+      // 状态机会一直占住导致后续点击全部 busy。检测到这种 orphan picker 时强制清理并继续 present。
+      BOOL isOrphan = self.pickerController != nil
+        && self.pickerController.presentingViewController == nil
+        && self.pickerController.view.window == nil
+        && ![self.pickerController isBeingPresented];
+      if (isOrphan || (self.pickerPresenting && self.pickerController == nil)) {
+        if (self.pickerController != nil) {
+          [self.pickerController dismissViewControllerAnimated:NO completion:^{ LXEnsureKeyWindow(); }];
+        }
+        [self resetPickerState];
+      } else {
+        reject(@"picker_busy", @"Another picker is already active", LXError(@"picker_busy", @"Another picker is already active"));
+        return;
+      }
     }
 
     self.pickerResolve = resolve;
@@ -3732,31 +3816,74 @@ RCT_REMAP_METHOD(openDocument, openDocument:(NSDictionary *)options resolver:(RC
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:documentTypes inMode:UIDocumentPickerModeImport];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
-    picker.modalPresentationStyle = UIModalPresentationFullScreen;
+    // FormSheet 不移除底层 VC 的 view（FullScreen 会移除），降低交互异常概率。
+    // 真正导致“选完文件后整屏卡死、只能重启”的根因是：UIDocumentPicker 以独立进程运行，
+    // 关闭后应用主窗口常常不再是 keyWindow / 交互未恢复。该问题已由 LXEnsureKeyWindow()
+    // 在关闭完成的回调中修复，与 modalPresentationStyle 无关。
+    picker.modalPresentationStyle = UIModalPresentationFormSheet;
     self.pickerPresenting = YES;
-    [controller presentViewController:picker animated:YES completion:^{
-      self.pickerController = picker;
-      self.pickerPresenting = NO;
-    }];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      if (self.pickerPresenting && self.pickerController == nil) {
-        [self rejectPickerWithCode:@"picker_present" message:@"File picker did not finish presenting" error:LXError(@"picker_present", @"File picker did not finish presenting")];
-      }
-    });
+    // 不立即 present：JS 侧已在调起原生面板前卸载了底层 RN Modal，但 Modal 的原生视图
+    // 释放存在时序（淡出动画 / 独立 window 移除 / keyWindow 切回主窗口），过早 present
+    // 会让 picker 落到正在释放的 VC 上或被残留的 Modal window 遮挡，表现为“点了没反应”。
+    // 这里轮询等待到底层 Modal 彻底消失后再 present，最多等待约 2s，超时则明确报错便于定位。
+    [self presentDocumentPickerWhenReady:picker attempts:0];
   });
 }
 
+- (void)presentDocumentPickerWhenReady:(UIDocumentPickerViewController *)picker attempts:(NSInteger)attempts {
+  if (attempts >= 40) {
+    self.pickerPresenting = NO;
+    [self rejectPickerWithCode:@"picker_present" message:@"Timed out waiting for previous modal to dismiss before showing file picker" error:LXError(@"picker_present", @"Timed out waiting for previous modal to dismiss before showing file picker")];
+    return;
+  }
+  UIViewController *controller = LXTopViewController();
+  // 仍需等待的情况：
+  // ① 取不到 VC；② 顶层 VC 仍持有上一个 modal（RN Modal 以 present 方式挂载）；
+  // ③ 顶层 VC 自身就是 RN Modal 的 RCTModalHostViewController（Modal 直接挂在主 window 上，
+  //    LXAnotherRNModalWindowPresent 检测不到，会导致 picker 呈现到正在消失的 Modal VC 上）；
+  // ④ 顶层 VC 正在 dismiss；⑤ 仍有 RCTModalHostViewController 的独立 window 残留。
+  BOOL isRNModalVC = controller != nil && [NSStringFromClass([controller class]) isEqualToString:@"RCTModalHostViewController"];
+  BOOL isBeingDismissed = controller != nil && controller.isBeingDismissed;
+  if (controller == nil || controller.presentedViewController != nil || isRNModalVC || isBeingDismissed || LXAnotherRNModalWindowPresent()) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(50 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+      [self presentDocumentPickerWhenReady:picker attempts:attempts + 1];
+    });
+    return;
+  }
+  [controller presentViewController:picker animated:YES completion:^{
+    self.pickerController = picker;
+    self.pickerPresenting = NO;
+  }];
+}
+
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
-  [controller dismissViewControllerAnimated:YES completion:nil];
+  [controller dismissViewControllerAnimated:YES completion:^{
+    LXEnsureKeyWindow();
+  }];
   [self rejectPickerWithCode:@"picker_cancelled" message:@"Document selection was cancelled" error:LXError(@"picker_cancelled", @"Document selection was cancelled")];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
   NSURL *pickedURL = urls.firstObject;
-  [controller dismissViewControllerAnimated:YES completion:nil];
+  [controller dismissViewControllerAnimated:YES completion:^{
+    LXEnsureKeyWindow();
+  }];
 
   if (pickedURL == nil) {
     [self rejectPickerWithCode:@"picker_empty" message:@"No document was selected" error:LXError(@"picker_empty", @"No document was selected")];
+    return;
+  }
+
+  // 目录选择模式：直接返回所选文件夹路径（不复制文件）。
+  // 选择器已通过 directoryURL 限定在应用沙盒 Documents 内，所选目录恒可写，
+  // 无需安全作用域书签（iOS 对沙盒外目录的持久写入才需要，已在 JS 层拒绝此类选择）。
+  if (self.pickerIsFolder) {
+    NSString *folderPath = [pickedURL.path stringByStandardizingPath];
+    NSMutableDictionary *result = [NSMutableDictionary dictionary];
+    result[@"path"] = folderPath;
+    result[@"data"] = folderPath;
+    if (self.pickerResolve != nil) self.pickerResolve(result);
+    [self resetPickerState];
     return;
   }
 
@@ -3785,6 +3912,76 @@ RCT_REMAP_METHOD(openDocument, openDocument:(NSDictionary *)options resolver:(RC
   if (self.pickerResolve != nil) self.pickerResolve(result);
   [self resetPickerState];
 }
+
+// 选择文件夹（系统原生目录选择器，用于"下载路径"等选目录场景）
+RCT_REMAP_METHOD(selectFolder, selectFolderWithResolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (self.pickerController != nil || self.pickerPresenting) {
+      reject(@"picker_busy", @"Another picker is already active", LXError(@"picker_busy", @"Another picker is already active"));
+      return;
+    }
+    UIViewController *controller = LXTopViewController();
+    if (controller == nil) {
+      reject(@"picker_present", @"Unable to find a view controller to present folder picker", LXError(@"picker_present", @"Unable to find a view controller to present folder picker"));
+      return;
+    }
+
+    self.pickerResolve = resolve;
+    self.pickerReject = reject;
+    self.pickerIsFolder = YES;
+
+    // public.folder 在 UIDocumentPickerModeOpen 下用于选择目录。
+    // 将初始目录限定在应用沙盒 Documents，用户在该范围内所选目录恒可写（无需安全作用域书签）。
+    NSArray<NSString *> *documentTypes = @[@"public.folder"];
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:documentTypes inMode:UIDocumentPickerModeOpen];
+    picker.directoryURL = [[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].lastObject;
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    // 同 openDocument：FormSheet 不移除底层 view；关闭后的主窗口交互恢复由 LXEnsureKeyWindow() 负责
+    picker.modalPresentationStyle = UIModalPresentationFormSheet;
+    self.pickerPresenting = YES;
+    [controller presentViewController:picker animated:YES completion:^{
+      self.pickerController = picker;
+      self.pickerPresenting = NO;
+    }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      if (self.pickerPresenting && self.pickerController == nil) {
+        [self rejectPickerWithCode:@"picker_present" message:@"Folder picker did not finish presenting" error:LXError(@"picker_present", @"Folder picker did not finish presenting")];
+      }
+    });
+  });
+}
+
+// 系统分享面板（UIActivityViewController），用于"导出/保存"场景
+RCT_REMAP_METHOD(shareFile, shareFile:(NSString *)filePath resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    if (![fileManager fileExistsAtPath:filePath]) {
+      reject(@"file_not_found", @"File not found", LXError(@"file_not_found", @"File not found"));
+      return;
+    }
+    NSURL *fileURL = [NSURL fileURLWithPath:filePath];
+    UIActivityViewController *activityViewController = [[UIActivityViewController alloc] initWithActivityItems:@[fileURL] applicationActivities:nil];
+    UIViewController *controller = LXTopViewController();
+    if (controller == nil) {
+      reject(@"share_present", @"Unable to find a view controller to present share sheet", LXError(@"share_present", @"Unable to find a view controller to present share sheet"));
+      return;
+    }
+    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+      activityViewController.popoverPresentationController.sourceView = controller.view;
+      activityViewController.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(controller.view.bounds), CGRectGetMaxY(controller.view.bounds), 0, 0);
+      activityViewController.popoverPresentationController.permittedArrowDirections = UIPopoverArrowDirectionDown;
+    }
+    // 分享面板关闭后恢复主窗口为 key 并重新开启交互（兜底，真正修复依赖 JS 侧先卸载 RN Modal）。
+    activityViewController.completionWithItemsHandler = ^(UIActivityType __nullable activityType, BOOL completed, NSArray * __nullable returnedItems, NSError * __nullable activityError) {
+      LXEnsureKeyWindow();
+    };
+    [controller presentViewController:activityViewController animated:YES completion:^{
+      resolve(nil);
+    }];
+  });
+}
+
 
 @end
 
@@ -4360,6 +4557,9 @@ RCT_REMAP_METHOD(updateNowPlayingInfo, updateNowPlayingInfo:(NSDictionary *)meta
 
 RCT_REMAP_METHOD(playNowPlaying, playNowPlaying:(NSDictionary *)options resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {
   dispatch_async(dispatch_get_main_queue(), ^{
+    // 先激活音频会话再发布 Now Playing。iOS 27 Beta 7 对未激活会话的
+    // 媒体信息更容易判定为“未在播放”，尤其是首次播放和从后台恢复时。
+    [[AVAudioSession sharedInstance] setActive:YES error:nil];
     LXSetNowPlayingPlaybackState(MPNowPlayingPlaybackStatePlaying, options);
     resolve(nil);
   });
@@ -4486,6 +4686,19 @@ RCT_EXPORT_METHOD(exitApp) {
   });
 }
 
+// 屏幕常亮：播放歌词/横屏详情页时保持屏幕不熄灭（idleTimerDisabled）
+RCT_EXPORT_METHOD(screenkeepAwake) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [UIApplication sharedApplication].idleTimerDisabled = YES;
+  });
+}
+
+RCT_EXPORT_METHOD(screenUnkeepAwake) {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [UIApplication sharedApplication].idleTimerDisabled = NO;
+  });
+}
+
 @end
 
 @interface CryptoModule : NSObject<RCTBridgeModule>
@@ -4571,33 +4784,16 @@ RCT_REMAP_METHOD(sha1, sha1:(NSString *)input resolver:(RCTPromiseResolveBlock)r
 
 @end
 
-@implementation AppDelegate {
-  NSDictionary *_launchOptions;
-  BOOL _rnnBootstrapped;
-}
+@implementation AppDelegate
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
   LXRegisterTrackPlayerLifecycleObserver();
-  _launchOptions = launchOptions;
-  return YES;
-}
-
-- (void)bootstrapReactNativeNavigationIfNeeded
-{
-  if (_rnnBootstrapped) {
-    return;
-  }
-  _rnnBootstrapped = YES;
-
-  if (self.window == nil) {
-    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-  }
-  self.window.backgroundColor = [UIColor systemBackgroundColor];
-
-  RCTBridge *bridge = [[RCTBridge alloc] initWithDelegate:self launchOptions:_launchOptions];
+  RCTBridge *bridge = [[RCTBridge alloc] initWithDelegate:self launchOptions:launchOptions];
   [ReactNativeNavigation bootstrapWithBridge:bridge];
-  [self.window makeKeyAndVisible];
+  self.initialProps = @{};
+
+  return YES;
 }
 
 - (NSArray<id<RCTBridgeModule>> *)extraModulesForBridge:(RCTBridge *)bridge {
@@ -4628,8 +4824,6 @@ RCT_REMAP_METHOD(sha1, sha1:(NSString *)input resolver:(RCTPromiseResolveBlock)r
       configuration.delegateClass = [CarPlaySceneDelegate class];
       return configuration;
     }
-    return [[UISceneConfiguration alloc] initWithName:@"Default"
-                                        sessionRole:connectingSceneSession.role];
   }
   return nil;
 }

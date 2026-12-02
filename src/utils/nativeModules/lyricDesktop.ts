@@ -1,8 +1,14 @@
 import { NativeModules, NativeEventEmitter, Platform } from 'react-native'
+import { addPlayHook, removePlayHook } from '@/plugins/lyric'
 
 const { LyricModule } = NativeModules
-export const isDesktopLyricSupported = Platform.OS == 'android' && !!LyricModule
-const unsupportedError = new Error('Desktop lyric is not supported on this platform')
+const isIOS = Platform.OS === 'ios'
+
+// iOS 无 LyricModule 原生实现（桌面歌词为安卓悬浮窗特性），所有方法安全降级。
+const safeLyric = <T>(fn: () => T): T | undefined => {
+  if (isIOS || !LyricModule) return undefined
+  return fn()
+}
 
 // export const themes = [
 //   { id: 'green', value: '#07c556' },
@@ -39,18 +45,14 @@ const getTextSize = (num: number) => num / 10
  * @param isShow
  * @returns
  */
-export const setSendLyricTextEvent = async(isSend: boolean) => {
-  if (!isDesktopLyricSupported) {
-    if (isSend) return Promise.reject(unsupportedError)
-    return
-  }
-  return LyricModule.setSendLyricTextEvent(isSend)
+export const setSendLyricTextEvent = async (isSend: boolean) => {
+  return safeLyric(() => LyricModule.setSendLyricTextEvent(isSend))
 }
 
 /**
  * show lyric
  */
-export const showDesktopLyricView = async({
+export const showDesktopLyricView = async ({
   isShowToggleAnima,
   isSingleLine,
   width,
@@ -81,8 +83,7 @@ export const showDesktopLyricView = async({
   textPositionX: LX.AppSetting['desktopLyric.textPosition.x']
   textPositionY: LX.AppSetting['desktopLyric.textPosition.y']
 }): Promise<void> => {
-  if (!isDesktopLyricSupported) return Promise.reject(unsupportedError)
-  return LyricModule.showDesktopLyric({
+  return safeLyric(() => LyricModule.showDesktopLyric({
     isSingleLine,
     isShowToggleAnima,
     isLock,
@@ -97,34 +98,30 @@ export const showDesktopLyricView = async({
     textY: textPositionY.toUpperCase(),
     width,
     maxLineNum,
-  })
+  }))
 }
 
 /**
  * hide lyric
  */
-export const hideDesktopLyricView = async(): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.hideDesktopLyric()
+export const hideDesktopLyricView = async (): Promise<void> => {
+  return safeLyric(() => LyricModule.hideDesktopLyric())
 }
-
 
 /**
  * play lyric
  * @param {Number} time play time
  * @returns {Promise} Promise
  */
-export const play = async(time: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.play(time)
+export const play = async (time: number): Promise<void> => {
+  return safeLyric(() => LyricModule.play(time))
 }
 
 /**
  * pause lyric
  */
-export const pause = async(): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.pause()
+export const pause = async (): Promise<void> => {
+  return safeLyric(() => LyricModule.pause())
 }
 
 /**
@@ -133,41 +130,40 @@ export const pause = async(): Promise<void> => {
  * @param translation lyric translation
  * @param romalrc lyric translation
  */
-export const setLyric = async(lyric: string, translation: string, romalrc: string): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setLyric(lyric, translation || '', romalrc || '')
+export const setLyric = async (
+  lyric: string,
+  translation: string,
+  romalrc: string
+): Promise<void> => {
+  return safeLyric(() => LyricModule.setLyric(lyric, translation || '', romalrc || ''))
 }
 
-export const setPlaybackRate = async(rate: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setPlaybackRate(rate)
+export const setPlaybackRate = async (rate: number): Promise<void> => {
+  return safeLyric(() => LyricModule.setPlaybackRate(rate))
 }
 
 /**
  * toggle show translation
  * @param isShowTranslation is show translation
  */
-export const toggleTranslation = async(isShowTranslation: boolean): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.toggleTranslation(isShowTranslation)
+export const toggleTranslation = async (isShowTranslation: boolean): Promise<void> => {
+  return safeLyric(() => LyricModule.toggleTranslation(isShowTranslation))
 }
 
 /**
  * toggle show roma lyric
  * @param isShowRoma is show roma lyric
  */
-export const toggleRoma = async(isShowRoma: boolean): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.toggleRoma(isShowRoma)
+export const toggleRoma = async (isShowRoma: boolean): Promise<void> => {
+  return safeLyric(() => LyricModule.toggleRoma(isShowRoma))
 }
 
 /**
  * toggle is lock lyric window
  * @param isLock is lock lyric window
  */
-export const toggleLock = async(isLock: boolean): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.toggleLock(isLock)
+export const toggleLock = async (isLock: boolean): Promise<void> => {
+  return safeLyric(() => LyricModule.toggleLock(isLock))
 }
 
 /**
@@ -176,79 +172,76 @@ export const toggleLock = async(isLock: boolean): Promise<void> => {
  * @param playedColor
  * @param shadowColor
  */
-export const setColor = async(unplayColor: string, playedColor: string, shadowColor: string): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setColor(unplayColor, playedColor, shadowColor)
+export const setColor = async (
+  unplayColor: string,
+  playedColor: string,
+  shadowColor: string
+): Promise<void> => {
+  return safeLyric(() => LyricModule.setColor(unplayColor, playedColor, shadowColor))
 }
 
 /**
  * set text alpha
  * @param alpha text alpha
  */
-export const setAlpha = async(alpha: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setAlpha(getAlpha(alpha))
+export const setAlpha = async (alpha: number): Promise<void> => {
+  return safeLyric(() => LyricModule.setAlpha(getAlpha(alpha)))
 }
 
 /**
  * set text size
  * @param size text size
  */
-export const setTextSize = async(size: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setTextSize(getTextSize(size))
+export const setTextSize = async (size: number): Promise<void> => {
+  return safeLyric(() => LyricModule.setTextSize(getTextSize(size)))
 }
 
-export const setShowToggleAnima = async(isShowToggleAnima: boolean): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setShowToggleAnima(isShowToggleAnima)
+export const setShowToggleAnima = async (isShowToggleAnima: boolean): Promise<void> => {
+  return safeLyric(() => LyricModule.setShowToggleAnima(isShowToggleAnima))
 }
 
-export const setSingleLine = async(isSingleLine: boolean): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setSingleLine(isSingleLine)
+export const setSingleLine = async (isSingleLine: boolean): Promise<void> => {
+  return safeLyric(() => LyricModule.setSingleLine(isSingleLine))
 }
 
-export const setPosition = async(x: number, y: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setPosition(x, y)
+export const setPosition = async (x: number, y: number): Promise<void> => {
+  return safeLyric(() => LyricModule.setPosition(x, y))
 }
 
-export const setMaxLineNum = async(maxLineNum: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setMaxLineNum(maxLineNum)
+export const setMaxLineNum = async (maxLineNum: number): Promise<void> => {
+  return safeLyric(() => LyricModule.setMaxLineNum(maxLineNum))
 }
 
-export const setWidth = async(width: number): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setWidth(width)
+export const setWidth = async (width: number): Promise<void> => {
+  return safeLyric(() => LyricModule.setWidth(width))
 }
 
 // export const fixViewPosition = async(): Promise<void> => {
 //   return LyricModule.fixViewPosition()
 // }
 
-export const setLyricTextPosition = async(textX: LX.AppSetting['desktopLyric.textPosition.x'], textY: LX.AppSetting['desktopLyric.textPosition.y']): Promise<void> => {
-  if (!LyricModule) return
-  return LyricModule.setLyricTextPosition(textX.toUpperCase(), textY.toUpperCase())
+export const setLyricTextPosition = async (
+  textX: LX.AppSetting['desktopLyric.textPosition.x'],
+  textY: LX.AppSetting['desktopLyric.textPosition.y']
+): Promise<void> => {
+  return safeLyric(() => LyricModule.setLyricTextPosition(textX.toUpperCase(), textY.toUpperCase()))
 }
 
-export const checkOverlayPermission = async(): Promise<void> => {
-  if (!isDesktopLyricSupported) return Promise.reject(unsupportedError)
-  return LyricModule.checkOverlayPermission()
+export const checkOverlayPermission = async (): Promise<void> => {
+  return safeLyric(() => LyricModule.checkOverlayPermission())
 }
 
-export const openOverlayPermissionActivity = async(): Promise<void> => {
-  if (!isDesktopLyricSupported) return Promise.reject(unsupportedError)
-  return LyricModule.openOverlayPermissionActivity()
+export const openOverlayPermissionActivity = async (): Promise<void> => {
+  return safeLyric(() => LyricModule.openOverlayPermissionActivity())
 }
 
-export const onPositionChange = (handler: (position: { x: number, y: number }) => void): () => void => {
-  if (!LyricModule) return () => {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+export const onPositionChange = (
+  handler: (position: { x: number; y: number }) => void
+): (() => void) => {
+  if (isIOS || !LyricModule) return () => {}
   const eventEmitter = new NativeEventEmitter(LyricModule)
-  const eventListener = eventEmitter.addListener('set-position', event => {
-    handler(event as { x: number, y: number })
+  const eventListener = eventEmitter.addListener('set-position', (event) => {
+    handler(event as { x: number; y: number })
   })
 
   return () => {
@@ -256,12 +249,21 @@ export const onPositionChange = (handler: (position: { x: number, y: number }) =
   }
 }
 
-export const onLyricLinePlay = (handler: (lineInfo: { text: string, extendedLyrics: string[] }) => void): () => void => {
-  if (!LyricModule) return () => {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+export const onLyricLinePlay = (
+  handler: (lineInfo: { text: string; extendedLyrics: string[] }) => void
+): (() => void) => {
+  if (isIOS || !LyricModule) {
+    // iOS 无原生 LyricModule（桌面歌词为安卓悬浮窗特性）。改用 JS 歌词引擎的逐行
+    // play hook 驱动蓝牙歌词 / 网络歌词，使其在 iOS 上同样可用。
+    const hook = (line: number, text: string) => handler({ text, extendedLyrics: [] })
+    addPlayHook(hook)
+    return () => {
+      removePlayHook(hook)
+    }
+  }
   const eventEmitter = new NativeEventEmitter(LyricModule)
-  const eventListener = eventEmitter.addListener('lyric-line-play', event => {
-    handler(event as { text: string, extendedLyrics: string[] })
+  const eventListener = eventEmitter.addListener('lyric-line-play', (event) => {
+    handler(event as { text: string; extendedLyrics: string[] })
   })
 
   return () => {
@@ -269,3 +271,16 @@ export const onLyricLinePlay = (handler: (lineInfo: { text: string, extendedLyri
   }
 }
 
+export const onLockChange = (
+  handler: (isLock: boolean) => void
+): (() => void) => {
+  if (isIOS || !LyricModule) return () => {}
+  const eventEmitter = new NativeEventEmitter(LyricModule)
+  const eventListener = eventEmitter.addListener('set-lock', (event) => {
+    handler((event as { isLock: boolean }).isLock)
+  })
+
+  return () => {
+    eventListener.remove()
+  }
+}

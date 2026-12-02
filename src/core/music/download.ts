@@ -1,81 +1,114 @@
-// import { store } from '@/store'
-// import { getDownloadFilePath } from '@renderer/utils/music'
-
 import {
   getMusicUrl as getOnlineMusicUrl,
-  getMusicUrlInfo as getOnlineMusicUrlInfo,
   getPicUrl as getOnlinePicUrl,
   getLyricInfo as getOnlineLyricInfo,
 } from './online'
 import { buildLyricInfo, getCachedLyricInfo } from './utils'
+import { existsFile, readFile } from '@/utils/fs'
 
-export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
+// 读取音频文件同目录的同名 .lrc 歌词（离线可用）
+const readSidecarLyric = async (filePath: string): Promise<string | null> => {
+  if (!filePath) return null
+  const base = filePath.substring(0, filePath.lastIndexOf('.'))
+  if (!base) return null
+  for (const ext of ['.lrc', '.LRC']) {
+    try {
+      if (await existsFile(`${base}${ext}`)) {
+        const content = await readFile(`${base}${ext}`)
+        if (content) return content
+      }
+    } catch {}
+  }
+  return null
+}
+
+// 兼容 DownloadTask（musicInfo/filePath 在顶层）与旧 ListItem（在 metadata 里）
+const getTaskFilePath = (musicInfo: LX.Download.ListItem): string => {
+  return (musicInfo as any).filePath ?? (musicInfo as any).metadata?.filePath ?? ''
+}
+
+const getTaskMusicInfo = (musicInfo: LX.Download.ListItem): LX.Music.MusicInfoOnline => {
+  return (musicInfo as any).musicInfo ?? (musicInfo as any).metadata?.musicInfo
+}
+
+export const getMusicUrl = async ({
+  musicInfo,
+  isRefresh,
+  allowToggleSource = true,
+  onToggleSource = () => {},
+}: {
   musicInfo: LX.Download.ListItem
   isRefresh: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
 }): Promise<string> => {
-  // if (!isRefresh) {
-  //   const path = await getDownloadFilePath(musicInfo, appSetting['download.savePath'])
-  //   if (path) return path
-  // }
+  // 已下载完成：优先直接播放本地文件（离线可用），失败再走在线
+  const filePath = getTaskFilePath(musicInfo)
+  if (!isRefresh && musicInfo.status === 'completed' && filePath) {
+    try {
+      if (await existsFile(filePath)) return filePath
+    } catch {}
+  }
 
-  return getOnlineMusicUrl({ musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource, allowToggleSource })
+  return getOnlineMusicUrl({
+    musicInfo: getTaskMusicInfo(musicInfo),
+    isRefresh,
+    onToggleSource,
+    allowToggleSource,
+  })
 }
 
-export const getMusicUrlInfo = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {} }: {
-  musicInfo: LX.Download.ListItem
-  isRefresh: boolean
-  onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
-  allowToggleSource?: boolean
-}) => getOnlineMusicUrlInfo({ musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource, allowToggleSource })
-
-export const getPicUrl = async({ musicInfo, isRefresh, listId, onToggleSource = () => {} }: {
+export const getPicUrl = async ({
+  musicInfo,
+  isRefresh,
+  listId,
+  onToggleSource = () => {},
+}: {
   musicInfo: LX.Download.ListItem
   isRefresh: boolean
   listId?: string | null
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<string> => {
   if (!isRefresh) {
-    // const path = await getDownloadFilePath(musicInfo, appSetting['download.savePath'])
-    // if (path) {
-    //   const pic = await global.lx.worker.main.getMusicFilePic(path)
-    //   if (pic) return pic
-    // }
-
-    const onlineMusicInfo = musicInfo.metadata.musicInfo
-    if (onlineMusicInfo.meta.picUrl) return onlineMusicInfo.meta.picUrl
+    const onlineMusicInfo = getTaskMusicInfo(musicInfo)
+    if (onlineMusicInfo?.meta?.picUrl) return onlineMusicInfo.meta.picUrl
   }
 
-  return getOnlinePicUrl({ musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource }).then((url) => {
-    // TODO: when listId required save url (update downloadInfo)
-
+  return getOnlinePicUrl({
+    musicInfo: getTaskMusicInfo(musicInfo),
+    isRefresh,
+    onToggleSource,
+  }).then((url) => {
     return url
   })
 }
 
-export const getLyricInfo = async({ musicInfo, isRefresh, onToggleSource = () => {} }: {
+export const getLyricInfo = async ({
+  musicInfo,
+  isRefresh,
+  onToggleSource = () => {},
+}: {
   musicInfo: LX.Download.ListItem
   isRefresh: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<LX.Player.LyricInfo> => {
   if (!isRefresh) {
-    const lyricInfo = await getCachedLyricInfo(musicInfo.metadata.musicInfo)
-    if (lyricInfo) return buildLyricInfo(lyricInfo)
+    const onlineMusicInfo = getTaskMusicInfo(musicInfo)
+    if (onlineMusicInfo) {
+      const lyricInfo = await getCachedLyricInfo(onlineMusicInfo)
+      if (lyricInfo) return buildLyricInfo(lyricInfo)
+    }
+
+    // 下载时写入的同名 .lrc 文件（离线可用）
+    const sidecarLyric = await readSidecarLyric(getTaskFilePath(musicInfo))
+    if (sidecarLyric) return buildLyricInfo({ lyric: sidecarLyric })
   }
 
   return getOnlineLyricInfo({
-    musicInfo: musicInfo.metadata.musicInfo,
+    musicInfo: getTaskMusicInfo(musicInfo),
     isRefresh,
     onToggleSource,
-  }).catch(async() => {
-    // 尝试读取文件内歌词
-    // const path = await getDownloadFilePath(musicInfo, appSetting['download.savePath'])
-    // if (path) {
-    //   const rawlrcInfo = await window.lx.worker.main.getMusicFileLyric(path)
-    //   if (rawlrcInfo) return buildLyricInfo(rawlrcInfo)
-    // }
-
+  }).catch(async () => {
     throw new Error('failed')
   })
 }

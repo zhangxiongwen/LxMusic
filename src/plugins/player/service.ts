@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-misused-promises */
 import TrackPlayer, { Event as TPEvent } from 'react-native-track-player'
-import { Platform } from 'react-native'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
 import { markTimeoutExitInteraction } from '@/core/player/timeoutExit'
 import { initUnifiedPlayerController } from './controller'
@@ -10,23 +9,6 @@ import settingState from '@/store/setting/state'
 
 let isInitialized = false
 let shouldResumeAfterDuck = false
-let duckRecoveryTimeouts: Array<ReturnType<typeof setTimeout>> = []
-
-const clearDuckRecoveryTimeouts = () => {
-  for (const timeout of duckRecoveryTimeouts) clearTimeout(timeout)
-  duckRecoveryTimeouts = []
-}
-
-const restoreConfiguredVolume = () => {
-  clearDuckRecoveryTimeouts()
-
-  const applyVolume = () => {
-    void TrackPlayer.setVolume(settingState.setting['player.volume']).catch(() => {})
-  }
-
-  applyVolume()
-  duckRecoveryTimeouts = [250, 1000].map(delay => setTimeout(applyVolume, delay))
-}
 
 const registerPlaybackService = async() => {
   if (isInitialized) return
@@ -42,6 +24,8 @@ const registerPlaybackService = async() => {
   TrackPlayer.addEventListener(TPEvent.RemotePause, () => {
     // console.log('remote-pause')
     markTimeoutExitInteraction()
+    // 用户主动暂停时清除“被中断后自动恢复”意图，避免恢复事件到达后误播
+    shouldResumeAfterDuck = false
     void pause()
   })
 
@@ -60,39 +44,44 @@ const registerPlaybackService = async() => {
   TrackPlayer.addEventListener(TPEvent.RemoteStop, () => {
     // console.log('remote-stop')
     shouldResumeAfterDuck = false
-    clearDuckRecoveryTimeouts()
     global.lx.isPlayedStop = false
     exitApp('Remote Stop')
   })
 
-  TrackPlayer.addEventListener(TPEvent.RemoteDuck, ({ permanent, paused, ducking }) => {
-    // On iOS, interruptions surface through RemoteDuck and we need to explicitly
-    // restore playback/volume after the system finishes ducking or pausing audio.
+  TrackPlayer.addEventListener(TPEvent.RemoteDuck, ({ permanent, paused }) => {
+    const handleAudioFocus = settingState.setting['player.isHandleAudioFocus']
+
+    // 设置关闭：不希望被其他 App 打断。
+    // 首选由 iOS 的 mixWithOthers（原生 setupPlayer 在 mixWithOthers 时使用 .default policy 确保生效）
+    // 避免系统中断；若仍收到中断事件（兜底，如来电），立即恢复播放。
+    if (!handleAudioFocus) {
+      if (paused) void play()
+      return
+    }
+
+    // 系统明确告知中断结束后不应恢复（被其他 App 永久接管、来电等）。
+    // 但若本次中断开始时我们确实在播放（仅没收到 shouldResume 信号），仍恢复，
+    // 满足“其他 App 没声音了自动恢复”的预期。
     if (permanent) {
-      shouldResumeAfterDuck = false
-      clearDuckRecoveryTimeouts()
-      if (paused) void pause()
+      if (shouldResumeAfterDuck) {
+        shouldResumeAfterDuck = false
+        void play()
+      }
       return
     }
 
-    if (ducking) {
-      shouldResumeAfterDuck ||= playerState.isPlay
-      clearDuckRecoveryTimeouts()
-      return
-    }
-
+    // 中断开始（原生仅发 { paused: true }）：iOS 此刻已将播放器暂停，
+    // 只要收到 began 中断必然是播放中被打断，故标记结束时要恢复。
     if (paused) {
-      shouldResumeAfterDuck = playerState.isPlay
-      clearDuckRecoveryTimeouts()
+      shouldResumeAfterDuck = true
       void pause()
       return
     }
 
-    if (Platform.OS == 'ios' || ducking === false) restoreConfiguredVolume()
-
+    // 中断结束（原生发 { paused: false } 且带 shouldResume）：按标记恢复播放。
     if (shouldResumeAfterDuck) {
       shouldResumeAfterDuck = false
-      play()
+      void play()
     }
   })
 

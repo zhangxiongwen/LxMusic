@@ -1,4 +1,4 @@
-<!-- Fork: zhangxiongwen/LxMusic — iOS 适配与 CarPlay，基于 lyswhut/lx-music-mobile -->
+<!-- Fork: zhangxiongwen/LxMusic — 基于 [LX-Y-Music-IOS](https://github.com/1970905901/LX-Y-Music-IOS) + CarPlay（com.lxmusicmobile.dev） -->
 <p align="center"><a href="https://github.com/lyswhut/lx-music-mobile"><img width="200" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/icon.png" alt="lx-music logo"></a></p>
 
 <h1 align="center">LX Music 移动版</h1>

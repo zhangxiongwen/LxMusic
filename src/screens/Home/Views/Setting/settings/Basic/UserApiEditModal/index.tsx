@@ -1,4 +1,4 @@
-import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
+import { useRef, useImperativeHandle, forwardRef, useState, useCallback } from 'react'
 import Text from '@/components/common/Text'
 import { View, TouchableOpacity } from 'react-native'
 import { createStyle, openUrl } from '@/utils/tools'
@@ -9,7 +9,6 @@ import Button from '@/components/common/Button'
 import List from './List'
 import ImportBtn from './ImportBtn'
 import ScriptImportExport, { type ScriptImportExportType } from './ScriptImportExport'
-import ScriptImportOnline, { type ScriptImportOnlineType } from './ScriptImportOnline'
 
 // interface UrlInputType {
 //   setText: (text: string) => void
@@ -54,7 +53,6 @@ import ScriptImportOnline, { type ScriptImportOnlineType } from './ScriptImportO
 //   )
 // })
 
-
 // export interface UserApiEditModalProps {
 //   onSave: (rules: string) => void
 //   // onSourceChange: SourceSelectorProps['onSourceChange']
@@ -66,22 +64,14 @@ export interface UserApiEditModalType {
 export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   const dialogRef = useRef<DialogType>(null)
   const scriptImportExportRef = useRef<ScriptImportExportType>(null)
-  const scriptImportOnlineRef = useRef<ScriptImportOnlineType>(null)
-  // const sourceSelectorRef = useRef<SourceSelectorType>(null)
-  // const inputRef = useRef<UrlInputType>(null)
   const [visible, setVisible] = useState(false)
+  // 待执行的原生面板调用（在 Dialog 完全卸载后才会真正执行）
+  const pendingProceedRef = useRef<(() => void) | null>(null)
   const theme = useTheme()
   const t = useI18n()
 
   const handleShow = () => {
     dialogRef.current?.setVisible(true)
-    // requestAnimationFrame(() => {
-    // inputRef.current?.setText('')
-    // sourceSelectorRef.current?.setSource(source)
-    // setTimeout(() => {
-    //   inputRef.current?.focus()
-    // }, 300)
-    // })
   }
   useImperativeHandle(ref, () => ({
     show() {
@@ -99,60 +89,89 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
     dialogRef.current?.setVisible(false)
   }
 
-  const handleImportAction = (action: 'local' | 'online') => {
-    switch (action) {
-      case 'local':
-        requestAnimationFrame(() => {
-          scriptImportExportRef.current?.import()
-        })
-        break
-      case 'online':
-        requestAnimationFrame(() => {
-          scriptImportOnlineRef.current?.show()
-        })
-        break
-    }
-  }
-
   const openFAQPage = () => {
     void openUrl('https://lyswhut.github.io/lx-music-doc/mobile/custom-source')
   }
 
-  return (
-    visible
-      ? (
-          <>
-            <Dialog ref={dialogRef} bgHide={false}>
-              <View style={styles.content}>
-                {/* <UrlInput ref={inputRef} /> */}
-                <Text size={16} style={styles.title}>{t('user_api_title')}</Text>
-                <List />
-                <View style={styles.tips}>
-                  <Text style={styles.tipsText} size={12}>
-                    {t('user_api_readme')}
-                  </Text>
-                  <TouchableOpacity onPress={openFAQPage}>
-                    <Text style={{ ...styles.tipsText, textDecorationLine: 'underline' }} size={12} color={theme['c-primary-font']}>FAQ</Text>
-                  </TouchableOpacity>
-                  <View>
-                    <Text style={styles.tipsText} size={12}>{t('user_api_note')}</Text>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.btns}>
-                <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
-                  <Text size={14} color={theme['c-button-font']}>{t('close')}</Text>
-                </Button>
-                <ImportBtn btnStyle={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onImportAction={handleImportAction} />
-              </View>
-            </Dialog>
-            <ScriptImportExport ref={scriptImportExportRef} />
-            <ScriptImportOnline ref={scriptImportOnlineRef} />
-          </>
-        ) : null
-  )
-})
+  const handleExport = useCallback((apiId: string) => {
+    scriptImportExportRef.current?.export(apiId)
+  }, [])
 
+  // iOS：原生选择器/分享面板（UIDocumentPicker / UIActivityViewController）若覆盖在仍存在的
+  // RN Modal 上，dismiss 后会令底层 Modal 的触摸响应链断裂、整页卡死（只能重启）。
+  // 因此这里先把整个 Dialog 完全卸载（外层 visible=false，RN Modal 走 fade 淡出约 250ms 后移除），
+  // 等其彻底从视图层级移除后再调起原生面板——这样原生面板的 presenting VC 是底层真实页面，
+  // 不会出现“picker 呈现到隐藏 Modal 上、肉眼看不到”的问题。
+  const hideDialogForNativePicker = useCallback((proceed: () => void) => {
+    pendingProceedRef.current = proceed
+    // 完全卸载底部 RN Modal（而非仅隐藏），确保原生面板从底层 VC 呈现
+    setVisible(false)
+    // 关键：延迟到 Modal 完全淡出并移除后再执行原生面板调用。
+    // requestAnimationFrame（~16ms）过早——此时原生视图尚未移除，故用 400ms 保险值。
+    setTimeout(() => {
+      const p = pendingProceedRef.current
+      pendingProceedRef.current = null
+      if (p) p()
+    }, 400)
+  }, [])
+  const showDialogAfterNativePicker = useCallback(() => {
+    // 原生面板已 dismiss 完成，重新挂载并显示 Dialog
+    setVisible(true)
+    requestAnimationFrame(() => {
+      dialogRef.current?.setVisible(true)
+    })
+  }, [])
+
+  return visible ? (
+    <Dialog ref={dialogRef} bgHide={false}>
+      <View style={styles.content}>
+        <Text size={16} style={styles.title}>
+          {t('user_api_title')}
+        </Text>
+        <List onExport={handleExport} />
+        <View style={styles.tips}>
+          <Text style={styles.tipsText} size={12}>
+            {t('user_api_readme')}
+          </Text>
+          <TouchableOpacity onPress={openFAQPage}>
+            <Text
+              style={{ ...styles.tipsText, textDecorationLine: 'underline' }}
+              size={12}
+              color={theme['c-primary-font']}
+            >
+              FAQ
+            </Text>
+          </TouchableOpacity>
+          <View>
+            <Text style={styles.tipsText} size={12}>
+              {t('user_api_note')}
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View style={styles.btns}>
+        <Button
+          style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }}
+          onPress={handleCancel}
+        >
+          <Text size={14} color={theme['c-button-font']}>
+            {t('close')}
+          </Text>
+        </Button>
+        <ImportBtn
+          btnStyle={{ ...styles.btn, backgroundColor: theme['c-button-background'] }}
+          onBeforeNativePicker={hideDialogForNativePicker}
+          onAfterNativePicker={showDialogAfterNativePicker}
+        />
+        <ScriptImportExport
+          ref={scriptImportExportRef}
+          onBeforeNativePicker={hideDialogForNativePicker}
+          onAfterNativePicker={showDialogAfterNativePicker}
+        />
+      </View>
+    </Dialog>
+  ) : null
+})
 
 const styles = createStyle({
   content: {
@@ -195,5 +214,3 @@ const styles = createStyle({
     marginRight: 15,
   },
 })
-
-

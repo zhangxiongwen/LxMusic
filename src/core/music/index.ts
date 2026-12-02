@@ -1,25 +1,33 @@
-// if (targetSong.key) { // 如果是已下载的歌曲
-//   const filePath = path.join(appSetting['download.savePath'], targetSong.metadata.fileName)
-//   // console.log(filePath)
-
 import {
-  getMusicUrlInfo as getOnlineMusicUrlInfo,
+  getMusicUrl as getOnlineMusicUrl,
   getPicUrl as getOnlinePicUrl,
   getLyricInfo as getOnlineLyricInfo,
 } from './online'
 import {
-  getMusicUrlInfo as getDownloadMusicUrlInfo,
-  getPicUrl as getDownloadPicUrl,
-  getLyricInfo as getDownloadLyricInfo,
-} from './download'
-import {
-  getMusicUrlInfo as getLocalMusicUrlInfo,
+  getMusicUrl as getLocalMusicUrl,
   getPicUrl as getLocalPicUrl,
   getLyricInfo as getLocalLyricInfo,
 } from './local'
+import * as localPlay from './localPlay'
+import { handleGetOnlinePicUrl } from './utils'
+import { webDAVLog } from '@/core/webdavMusic/logger'
 
+export { handleGetOnlinePicUrl }
 
-export const getMusicUrl = async({
+// 「本地与下载」专用链路：不走自定义源管理，本地文件优先 + 内置平台直连回退
+const getTaskTarget = (musicInfo: LX.Download.ListItem): localPlay.LocalPlayTarget => {
+  const task = musicInfo as any
+  const inner = task.musicInfo ?? task.metadata?.musicInfo
+  return {
+    name: inner?.name ?? '',
+    singer: inner?.singer ?? '',
+    filePath: task.filePath ?? task.metadata?.filePath ?? '',
+    picUrl: inner?.meta?.picUrl ?? null,
+    quality: 'quality' in musicInfo ? (musicInfo as any).quality : undefined,
+  }
+}
+
+export const getMusicUrl = async ({
   musicInfo,
   quality,
   isRefresh = false,
@@ -32,32 +40,46 @@ export const getMusicUrl = async({
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
 }): Promise<string> => {
-  return getMusicUrlInfo({ musicInfo, quality, isRefresh, onToggleSource, allowToggleSource }).then(({ url }) => url)
-}
-
-export const getMusicUrlInfo = async({
-  musicInfo,
-  quality,
-  isRefresh = false,
-  onToggleSource,
-  allowToggleSource,
-}: {
-  musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
-  isRefresh?: boolean
-  quality?: LX.Quality
-  onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
-  allowToggleSource?: boolean
-}): Promise<{ url: string, quality: LX.Quality | null }> => {
+  webDAVLog.info('index.ts: getMusicUrl called', {
+    isDownload: 'progress' in musicInfo,
+    source: 'source' in musicInfo ? musicInfo.source : 'N/A',
+    musicId: 'id' in musicInfo ? musicInfo.id : 'N/A',
+  })
   if ('progress' in musicInfo) {
-    return getDownloadMusicUrlInfo({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return localPlay.getMusicUrl({ target: getTaskTarget(musicInfo), isRefresh })
   } else if (musicInfo.source == 'local') {
-    return getLocalMusicUrlInfo({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    if ('webdav' in musicInfo.meta && (musicInfo.meta as any).webdav) {
+      webDAVLog.info('index.ts: Detected WebDAV music', { source: musicInfo.source, meta: JSON.stringify(musicInfo.meta) })
+      return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    }
+    // 普通本地音乐：走本地播放接口（本地文件优先 + 内置平台回退）
+    return localPlay.getMusicUrl({
+      target: {
+        name: musicInfo.name,
+        singer: musicInfo.singer,
+        filePath: (musicInfo.meta as any).filePath,
+        picUrl: (musicInfo.meta as any).picUrl ?? null,
+      },
+      isRefresh,
+    })
+  } else if (musicInfo.source == 'qs') {
+    // 汽水音乐：本地无文件，走「其他源匹配」播放（用歌名+歌手在线搜索其他平台）
+    // picUrl 传 null，强制跨平台匹配封面，避免汽水自身封面为空/不可用时卡在空图
+    return localPlay.getMusicUrl({
+      target: {
+        name: musicInfo.name,
+        singer: musicInfo.singer,
+        filePath: '',
+        picUrl: null,
+      },
+      isRefresh,
+    })
   } else {
-    return getOnlineMusicUrlInfo({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource })
+    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource })
   }
 }
 
-export const getPicPath = async({
+export const getPicPath = async ({
   musicInfo,
   isRefresh = false,
   listId,
@@ -69,15 +91,38 @@ export const getPicPath = async({
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<string> => {
   if ('progress' in musicInfo) {
-    return getDownloadPicUrl({ musicInfo, isRefresh, listId, onToggleSource })
+    return localPlay.getPicUrl({ target: getTaskTarget(musicInfo), isRefresh })
   } else if (musicInfo.source == 'local') {
-    return getLocalPicUrl({ musicInfo, isRefresh, listId, onToggleSource })
+    if ('webdav' in musicInfo.meta && (musicInfo.meta as any).webdav) {
+      return getLocalPicUrl({ musicInfo, isRefresh, listId, onToggleSource })
+    }
+    return localPlay.getPicUrl({
+      target: {
+        name: musicInfo.name,
+        singer: musicInfo.singer,
+        filePath: (musicInfo.meta as any).filePath,
+        picUrl: (musicInfo.meta as any).picUrl ?? null,
+      },
+      isRefresh,
+    })
+  } else if (musicInfo.source == 'qs') {
+    // 汽水音乐封面：汽水自身通常不返回可用封面，直接走「其他源匹配」在线获取
+    // （跨平台顺序：企鹅 → 网易 → 酷狗 → 酷我 → 咪咕），picUrl 传 null 强制回退匹配
+    return localPlay.getPicUrl({
+      target: {
+        name: musicInfo.name,
+        singer: musicInfo.singer,
+        filePath: '',
+        picUrl: null,
+      },
+      isRefresh,
+    })
   } else {
     return getOnlinePicUrl({ musicInfo, isRefresh, listId, onToggleSource })
   }
 }
 
-export const getLyricInfo = async({
+export const getLyricInfo = async ({
   musicInfo,
   isRefresh = false,
   onToggleSource,
@@ -87,9 +132,31 @@ export const getLyricInfo = async({
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<LX.Player.LyricInfo> => {
   if ('progress' in musicInfo) {
-    return getDownloadLyricInfo({ musicInfo, isRefresh, onToggleSource })
+    return localPlay.getLyricInfo({ target: getTaskTarget(musicInfo), isRefresh })
   } else if (musicInfo.source == 'local') {
-    return getLocalLyricInfo({ musicInfo, isRefresh, onToggleSource })
+    if ('webdav' in musicInfo.meta && (musicInfo.meta as any).webdav) {
+      return getLocalLyricInfo({ musicInfo, isRefresh, onToggleSource })
+    }
+    return localPlay.getLyricInfo({
+      target: {
+        name: musicInfo.name,
+        singer: musicInfo.singer,
+        filePath: (musicInfo.meta as any).filePath,
+        picUrl: (musicInfo.meta as any).picUrl ?? null,
+      },
+      isRefresh,
+    })
+  } else if (musicInfo.source == 'qs') {
+    // 汽水音乐歌词：走「其他源匹配」在线获取（跨平台顺序同上）
+    return localPlay.getLyricInfo({
+      target: {
+        name: musicInfo.name,
+        singer: musicInfo.singer,
+        filePath: '',
+        picUrl: null,
+      },
+      isRefresh,
+    })
   } else {
     return getOnlineLyricInfo({ musicInfo, isRefresh, onToggleSource })
   }

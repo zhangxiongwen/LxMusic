@@ -5,6 +5,7 @@ const path = require('node:path')
 
 const rootPath = __dirname
 const equalizerAudioMixSwiftSource = fs.readFileSync(path.join(rootPath, 'patches/ios/LXEqualizerAudioMix.swift'), 'utf8')
+const backgroundTimerNativeSource = fs.readFileSync(path.join(rootPath, 'patches/ios/RNBackgroundTimer.m'), 'utf8')
 const sharedIRKernelSource = fs.readFileSync(path.join(rootPath, 'ios/LxMusicMobile/LXSharedIRConvolutionKernel.hpp'), 'utf8')
 const sharedIRBridgeHeaderSource = fs.readFileSync(path.join(rootPath, 'patches/ios/LXSharedIRConvolutionBridge.h'), 'utf8')
 const sharedIRBridgeSource = fs.readFileSync(path.join(rootPath, 'patches/ios/LXSharedIRConvolutionBridge.mm'), 'utf8')
@@ -16,6 +17,36 @@ const sharedIRBridgeSource = fs.readFileSync(path.join(rootPath, 'patches/ios/LX
 
 /** @type {PatchTarget[]} */
 const patchTargets = [
+  {
+    filePath: 'node_modules/react-native/Libraries/BatchedBridge/MessageQueue.js',
+    changes: [
+      {
+        from: `    this._queue[MODULE_IDS].push(moduleID);
+    this._queue[METHOD_IDS].push(methodID);
+
+    if (__DEV__) {`,
+        to: `    this._queue[MODULE_IDS].push(moduleID);
+    this._queue[METHOD_IDS].push(methodID);
+    // Params must be queued before DEV checks. Those checks can re-enter
+    // (console/LogBox -> setTimeout -> createTimer) and flush a queue whose
+    // module/method/param arrays no longer have the same length.
+    this._queue[PARAMS].push(params);
+
+    if (__DEV__) {`,
+      },
+      {
+        from: `      deepFreezeAndThrowOnMutationInDev(params);
+    }
+    this._queue[PARAMS].push(params);
+
+    const now = Date.now();`,
+        to: `      deepFreezeAndThrowOnMutationInDev(params);
+    }
+
+    const now = Date.now();`,
+      },
+    ],
+  },
   {
     filePath: 'node_modules/react-native-track-player/ios/RNTrackPlayer/RNTrackPlayer.swift',
     changes: [
@@ -1062,6 +1093,14 @@ const patchTrackPlayerSoundEffectRefresh = async() => {
     })
   } catch (err) {
     console.error(`Ensure LXEqualizerAudioMix.swift failed: ${err.message}`)
+  }
+  try {
+    await ensureFileContent({
+      filePath: 'node_modules/react-native-background-timer/ios/RNBackgroundTimer.m',
+      content: backgroundTimerNativeSource,
+    })
+  } catch (err) {
+    console.error(`Ensure RNBackgroundTimer.m failed: ${err.message}`)
   }
   try {
     await ensureFileContent({

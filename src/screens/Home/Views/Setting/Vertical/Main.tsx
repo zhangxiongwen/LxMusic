@@ -1,73 +1,72 @@
-import { memo, useEffect, useState } from 'react'
-import {FlatList, type FlatListProps, ScrollView} from 'react-native'
-import { subscribeScrollLock } from '@/utils/scrollLock'
-
-import Basic from '../settings/Basic'
-import Player from '../settings/Player'
-import Search from '../settings/Search'
-import List from '../settings/List'
-import Sync from '../settings/Sync'
-import Download from '../settings/Download'
-import Backup from '../settings/Backup'
-import Other from '../settings/Other'
-import About from '../settings/About'
-import ThemeScreen from '../settings/ThemeScreen'
-import PlatformScreen from '../settings/PlatformScreen'
+import { Image, Pressable, ScrollView, View } from 'react-native'
+import { useI18n } from '@/lang'
+import { useTheme } from '@/store/theme/hook'
+import { Icon } from '@/components/common/Icon'
+import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
+import { scaleSizeW } from '@/utils/pixelRatio'
+import { navigations } from '@/navigation'
+import commonState from '@/store/common/state'
+import { COMPONENT_IDS } from '@/config/constant'
 import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
 
-type FlatListType = FlatListProps<SettingScreenIds>
-
-const styles = createStyle({
-  content: {
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingTop: 15,
-    paddingBottom: 15,
-    flex: 0,
-    backgroundColor: 'transparent',
-  },
-})
-
-const ListItem = memo(
-  ({ id }: { id: SettingScreenIds }) => {
-    switch (id) {
-      case 'theme':
-        return <ThemeScreen />
-      case 'platform':
-        return <PlatformScreen />
-      case 'player':
-        return <Player />
-      case 'search':
-        return <Search />
-      case 'list':
-        return <List />
-      case 'download':
-        return <Download />
-      case 'sync':
-        return <Sync />
-      case 'backup':
-        return <Backup />
-      case 'other':
-        return <Other />
-      case 'about':
-        return <About />
-      case 'basic':
-        return <Basic />
-    }
-  },
-  () => true
-)
-
 export default () => {
-  const [scrollLocked, setScrollLocked] = useState(false)
-  useEffect(() => subscribeScrollLock(setScrollLocked), [])
-  const renderItem: FlatListType['renderItem'] = ({ item }) => <ListItem id={item} />
-  const getkey: FlatListType['keyExtractor'] = (item) => item
+  const theme = useTheme()
+  const t = useI18n()
+
+  const openDetail = (id: SettingScreenIds) => {
+    const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
+      ?? commonState.componentIds.find(item => item.name === COMPONENT_IDS.home)?.id
+    if (!componentId) return
+    navigations.pushSettingDetailScreen(componentId, id, t(`setting_${id}`))
+  }
+
+  const logoSize = scaleSizeW(76)
 
   return (
-    <ScrollView keyboardShouldPersistTaps={'always'} contentContainerStyle={styles.content} scrollEnabled={!scrollLocked}>
-      {SETTING_SCREENS.map(id => <ListItem id={id} key={id} />)}
+    <ScrollView style={styles.page} keyboardShouldPersistTaps="always">
+      <View style={styles.brand}>
+        <Image
+          source={require('@/resources/images/app-logo.png')}
+          style={{ width: logoSize, height: logoSize, borderRadius: Math.round(logoSize * 0.22) }}
+        />
+        <Text size={15} style={styles.slogan}>自由聆听，音乐无界！</Text>
+      </View>
+      {SETTING_SCREENS.map((id, index) => (
+        <Pressable
+          key={id}
+          style={[
+            styles.row,
+            index > 0 ? { borderTopColor: theme['c-border-background'], borderTopWidth: 0.5 } : null,
+          ]}
+          onPress={() => { openDetail(id) }}
+        >
+          <Text size={16}>{t(`setting_${id}`)}</Text>
+          <Icon name="chevron-right" size={16} color={theme['c-font-label']} />
+        </Pressable>
+      ))}
     </ScrollView>
   )
 }
+
+const styles = createStyle({
+  page: {
+    flex: 1,
+  },
+  brand: {
+    alignItems: 'center',
+    paddingTop: 28,
+    paddingBottom: 18,
+  },
+  slogan: {
+    marginTop: 12,
+  },
+  row: {
+    minHeight: 52,
+    paddingLeft: 16,
+    paddingRight: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+})

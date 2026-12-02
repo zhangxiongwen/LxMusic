@@ -10,7 +10,7 @@ const defaultSetting: LX.AppSetting = {
   'common.isAgreePact': true,
   'common.autoHidePlayBar': true,
   'common.drawerLayoutPosition': 'left',
-  'common.homePageScroll': true,
+  'common.homePageScroll': false,
   'common.showBackBtn': false,
   'common.showExitBtn': false,
   'common.wy_cookie': '',
@@ -29,6 +29,7 @@ const defaultSetting: LX.AppSetting = {
   'common.quality_show_highest': false,
 
   'common.navStatus': {
+    nav_recommend: true,
     nav_songlist: true,
     nav_top: true,
     nav_love: true,
@@ -41,6 +42,7 @@ const defaultSetting: LX.AppSetting = {
   },
 
   'common.navOrder': [
+    'nav_recommend',
     'nav_search',
     'nav_love',
     'nav_tx_playlist',

@@ -12,6 +12,8 @@ import { scaleSizeW } from '@/utils/pixelRatio'
 import { useTheme } from '@/store/theme/hook'
 import { BorderWidths } from '@/theme'
 import { pop } from '@/navigation'
+import { setComponentId } from '@/core/common'
+import { usePushedNavBar } from '@/navigation/pushedPage'
 import commonState from '@/store/common/state'
 import { Icon } from '@/components/common/Icon'
 import { SvgIcon } from '@/components/common/SvgIcon'
@@ -134,7 +136,7 @@ const ListHeader = ({ detailInfo, info, onBack, showSearchBar, searchText, isFuz
   )
 }
 
-export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onBack?: () => void, initialScrollToInfo: MusicInfoOnline | null }) => {
+export default ({ info, onBack, initialScrollToInfo, componentId }: { info: ListInfoItem, onBack?: () => void, initialScrollToInfo?: MusicInfoOnline | null, componentId?: string }) => {
   const musicListRef = useRef<MusicListType>(null)
   const [detailInfo, setDetailInfo] = useState<DetailInfo>({
     name: info.name,
@@ -153,7 +155,13 @@ export default ({ info, onBack, initialScrollToInfo }: { info: ListInfoItem, onB
   const playerMusicInfo = usePlayerMusicInfo()
   const initialScrollDoneRef = useRef(false)
 
-  const handleBack = onBack
+  usePushedNavBar(componentId, info.name || '歌单')
+  useEffect(() => {
+    if (componentId) setComponentId(COMPONENT_IDS.songlistDetail, componentId)
+  }, [componentId])
+  const handleBack = onBack ?? (() => {
+    if (componentId) void pop(componentId)
+  })
 
   const refreshList = useCallback((isRefresh = false) => {
     if (global.lx.isEnableLog) console.log(`[SonglistDetail] refreshList`, { source: info.source, id: info.id, isRefresh })

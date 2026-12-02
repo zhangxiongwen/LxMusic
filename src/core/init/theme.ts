@@ -5,6 +5,18 @@ import settingState from '@/store/setting/state'
 import StatusBar from '@/components/common/StatusBar'
 // import { Dimensions, PixelRatio } from 'react-native'
 
+const applyStatusBarStyle = (isDark: boolean) => {
+  const style = isDark ? 'light-content' : 'dark-content'
+  const run = () => {
+    try {
+      StatusBar.setBarStyle(style)
+    } catch {
+      // SceneDelegate 窗口尚未 key 时，iOS 上 RCTStatusBarManager 可能抛错
+    }
+  }
+  requestAnimationFrame(run)
+}
+
 export default async (setting: LX.AppSetting) => {
   if (getIsSupportedAutoTheme()) {
     setShouldUseDarkColors(getAppearance() == 'dark')
@@ -18,7 +30,7 @@ export default async (setting: LX.AppSetting) => {
   applyTheme(await getTheme())
 
   global.state_event.on('themeUpdated', (theme) => {
-    StatusBar.setBarStyle(theme.isDark ? 'light-content' : 'dark-content')
+    applyStatusBarStyle(theme.isDark)
   })
   // onDimensionChange(({ window }) => {
   //   let screenW = window.width

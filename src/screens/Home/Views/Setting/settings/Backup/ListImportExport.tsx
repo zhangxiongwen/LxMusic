@@ -1,7 +1,8 @@
 import ChoosePath, { type ChoosePathType } from '@/components/common/ChoosePath'
+import Text from '@/components/common/Text'
 import { LXM_FILE_EXT_RXP } from '@/config/constant'
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
-import { Platform } from 'react-native'
+import { ActivityIndicator, Modal, Platform, StyleSheet, View } from 'react-native'
 import { selectFile, shareFile, temporaryDirectoryPath } from '@/utils/fs'
 import { handleExportList, handleExportListToFile, handleImportList } from './actions'
 import { toast } from '@/utils/tools'
@@ -31,9 +32,10 @@ export interface ListImportExportType {
 
 export default forwardRef<ListImportExportType, {}>((props, ref) => {
   const [visible, setVisible] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const exportingRef = useRef(false)
   const choosePathRef = useRef<ChoosePathType>(null)
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
-  console.log('render import export')
 
   useImperativeHandle(ref, () => ({
     import() {
@@ -85,14 +87,25 @@ export default forwardRef<ListImportExportType, {}>((props, ref) => {
     },
     export() {
       selectInfoRef.current.action = 'export'
-      // iOS：导出备份使用系统原生分享面板（UIActivityViewController）
+      // iOS：先画出加载层，再在下一帧打包，避免大歌单把界面卡住
       if (Platform.OS === 'ios') {
-        toast(global.i18n.t('setting_backup_part_export_list_tip_zip'))
+        if (exportingRef.current) return
+        exportingRef.current = true
+        setExporting(true)
         const tempFile = `${temporaryDirectoryPath}/lx_backup.lxmc`
+        const finish = () => {
+          exportingRef.current = false
+          setExporting(false)
+        }
         void handleExportListToFile(tempFile)
-          .then(() => shareFile(tempFile))
+          .then(async () => {
+            finish()
+            await new Promise((resolve) => { setTimeout(resolve, 80) })
+            return shareFile(tempFile)
+          })
           .then(() => toast(global.i18n.t('setting_backup_part_export_list_tip_success')))
           .catch((err: any) => {
+            finish()
             if (err?.code === 'file_not_found') {
               toast(global.i18n.t('setting_backup_part_export_list_tip_failed'))
               return
@@ -134,5 +147,38 @@ export default forwardRef<ListImportExportType, {}>((props, ref) => {
     }
   }
 
-  return visible ? <ChoosePath ref={choosePathRef} onConfirm={onConfirmPath} /> : null
+  return (
+    <>
+      {visible ? <ChoosePath ref={choosePathRef} onConfirm={onConfirmPath} /> : null}
+      <Modal visible={exporting} transparent animationType="fade" statusBarTranslucent>
+        <View style={styles.mask}>
+          <View style={styles.card}>
+            <ActivityIndicator size="large" color="#111111" />
+            <Text style={styles.tip} size={14}>{global.i18n.t('setting_backup_part_export_list_tip_zip')}</Text>
+          </View>
+        </View>
+      </Modal>
+    </>
+  )
+})
+
+const styles = StyleSheet.create({
+  mask: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  card: {
+    width: 220,
+    borderRadius: 12,
+    paddingVertical: 22,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  tip: {
+    marginTop: 12,
+    textAlign: 'center',
+  },
 })

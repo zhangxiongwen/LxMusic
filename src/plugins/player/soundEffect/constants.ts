@@ -232,12 +232,26 @@ export const createEqualizerGainsRecord = (gains?: readonly number[]) => {
   return result
 }
 
-export const normalizeEqualizerGain = (gain: number) => Math.round(gain * 10) / 10
-export const normalizeConvolutionGain = (gain: number) => Math.min(50, Math.max(0, Math.round(gain)))
-export const normalizePannerSoundR = (soundR: number) => Math.min(30, Math.max(1, Math.round(soundR)))
-export const normalizePannerSpeed = (speed: number) => Math.min(50, Math.max(1, Math.round(speed)))
+const finiteOr = (value: number, fallback: number) => Number.isFinite(value) ? value : fallback
+
+export const normalizeEqualizerGain = (gain: number) => {
+  if (!Number.isFinite(gain)) return 0
+  return Math.round(gain * 10) / 10
+}
+export const normalizeConvolutionGain = (gain: number) => {
+  const rounded = Math.round(finiteOr(gain, 0))
+  return Math.min(50, Math.max(0, rounded))
+}
+export const normalizePannerSoundR = (soundR: number) => {
+  const rounded = Math.round(finiteOr(soundR, 5))
+  return Math.min(30, Math.max(1, rounded))
+}
+export const normalizePannerSpeed = (speed: number) => {
+  const rounded = Math.round(finiteOr(speed, 25))
+  return Math.min(50, Math.max(1, rounded))
+}
 export const normalizePitchShifterPlaybackRate = (value: number) => {
-  const rate = Math.round(value * 100) / 100
+  const rate = Math.round(finiteOr(value, 1) * 100) / 100
   return Math.min(1.5, Math.max(0.5, rate))
 }
 

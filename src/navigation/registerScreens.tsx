@@ -9,7 +9,8 @@ import {
   Comment,
   ArtistDetail, AlbumDetail,
   SimilarSongs,
-  // Setting,
+  SettingDetail,
+  LibraryPage,
 } from '@/screens'
 import { Provider } from '@/store/Provider'
 import {
@@ -24,7 +25,8 @@ import {
   SIMILAR_SONGS_SCREEN,
   ANNOUNCEMENT_MODAL,
   TOAST_SCREEN,
-  // SETTING_SCREEN,
+  SETTING_DETAIL_SCREEN,
+  LIBRARY_SCREEN,
 } from './screenNames'
 import PactModal from './components/PactModal'
 import SyncModeModal from './components/SyncModeModal'
@@ -57,7 +59,8 @@ export default () => {
   Navigation.registerComponent(ANNOUNCEMENT_MODAL, () => WrappedComponent(AnnouncementModal))
   // 非阻塞 Toast 浮层：用于替代 iOS 上的 Alert.alert，避免连续 toast 弹原生 Alert 堆叠导致整页卡死
   Navigation.registerComponent(TOAST_SCREEN, () => WrappedComponent(ToastOverlay))
-  // Navigation.registerComponent(SETTING_SCREEN, () => WrappedComponent(Setting))
+  Navigation.registerComponent(SETTING_DETAIL_SCREEN, () => WrappedComponent(SettingDetail))
+  Navigation.registerComponent(LIBRARY_SCREEN, () => WrappedComponent(LibraryPage))
 
   console.info('All screens have been registered...')
 }

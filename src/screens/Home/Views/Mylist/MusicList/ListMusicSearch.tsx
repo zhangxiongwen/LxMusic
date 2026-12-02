@@ -17,6 +17,7 @@ import listState from '@/store/list/state'
 type SearchTipListProps = _SearchTipListProps<LX.Music.MusicInfo>
 interface ListMusicSearchProps {
   onScrollToInfo: (info: LX.Music.MusicInfo) => void
+  listId?: string
 }
 export const ITEM_HEIGHT = scaleSizeH(46)
 
@@ -33,17 +34,20 @@ export const debounceSearchList = debounce(
   200
 )
 
-export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScrollToInfo }, ref) => {
+export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScrollToInfo, listId }, ref) => {
   const searchTipListRef = useRef<SearchTipListType<LX.Music.MusicInfo>>(null)
   const [visible, setVisible] = useState(false)
   const currentListIdRef = useRef('')
   const currentKeywordRef = useRef('')
+  const listIdRef = useRef(listId)
+  listIdRef.current = listId
+  const boundListId = () => listIdRef.current || listState.activeListId
   const theme = useTheme()
 
   const handleShowList = (keyword: string, height: number) => {
     searchTipListRef.current?.setHeight(height)
     currentKeywordRef.current = keyword
-    const id = (currentListIdRef.current = listState.activeListId)
+    const id = (currentListIdRef.current = boundListId())
     if (keyword) {
       void getListMusics(id).then((list) => {
         debounceSearchList(keyword, list, (list) => {
@@ -75,9 +79,10 @@ export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScroll
 
   useEffect(() => {
     const updateList = (id: string) => {
+      if (id != boundListId()) return
       currentListIdRef.current = id
       if (!currentKeywordRef.current) return
-      void getListMusics(listState.activeListId).then((list) => {
+      void getListMusics(id).then((list) => {
         debounceSearchList(currentKeywordRef.current, list, (list) => {
           if (currentListIdRef.current != id) return
           searchTipListRef.current?.setList(list)
@@ -85,8 +90,9 @@ export default forwardRef<ListMusicSearchType, ListMusicSearchProps>(({ onScroll
       })
     }
     const handleChange = (ids: string[]) => {
-      if (!ids.includes(listState.activeListId)) return
-      updateList(listState.activeListId)
+      const id = boundListId()
+      if (!ids.includes(id)) return
+      updateList(id)
     }
 
     global.state_event.on('mylistToggled', updateList)

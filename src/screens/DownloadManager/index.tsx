@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect } from 'react';
 import { View, FlatList } from 'react-native';
 import PageContent from '@/components/PageContent';
-import Header from './Header';
 import ListItem from './ListItem';
+import { usePushedNavBar } from '@/navigation/pushedPage';
 import DownloadPathBar from './DownloadPathBar';
 import { useDownloadTasks } from '@/store/download/hook';
 import { createStyle } from '@/utils/tools';
@@ -10,7 +10,8 @@ import { setComponentId } from '@/core/common';
 import { removeTask } from '@/core/download';
 import { COMPONENT_IDS } from '@/config/constant';
 
-export default memo(({ componentId }: { componentId: string }) => {
+export default memo(({ componentId, title = '下载管理' }: { componentId: string, title?: string }) => {
+  usePushedNavBar(componentId, title)
   useEffect(() => {
     setComponentId(COMPONENT_IDS.DOWNLOAD_MANAGER, componentId);
   }, [componentId]);
@@ -24,7 +25,6 @@ export default memo(({ componentId }: { componentId: string }) => {
   return (
     <PageContent>
       <View style={styles.container}>
-        <Header componentId={componentId} />
         <DownloadPathBar />
         <FlatList
           data={tasks}

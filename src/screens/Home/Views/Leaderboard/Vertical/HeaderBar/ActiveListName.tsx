@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useState } from 'react'
-import { TouchableOpacity } from 'react-native'
+import { View } from 'react-native'
 
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
@@ -12,7 +12,7 @@ export interface ActiveListNameType {
   setBound: (id: string, name: string) => void
 }
 
-export default forwardRef<ActiveListNameType, ActiveListNameProps>(({ onShowBound }, ref) => {
+export default forwardRef<ActiveListNameType, ActiveListNameProps>((_props, ref) => {
   const theme = useTheme()
   let [currentListName, setCurrentListName] = useState('')
 
@@ -27,11 +27,11 @@ export default forwardRef<ActiveListNameType, ActiveListNameProps>(({ onShowBoun
   )
 
   return (
-    <TouchableOpacity onPress={onShowBound} style={styles.currentList}>
+    <View style={styles.currentList}>
       <Text numberOfLines={1} style={styles.currentListText} color={theme['c-button-font']}>
         {currentListName}
       </Text>
-    </TouchableOpacity>
+    </View>
   )
 })
 

@@ -11,6 +11,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <CarPlay/CarPlay.h>
 #import "CarPlaySceneDelegate.h"
+#import "SceneDelegate.h"
 #import <JavaScriptCore/JavaScriptCore.h>
 #import <math.h>
 #include <alloca.h>
@@ -4784,16 +4785,33 @@ RCT_REMAP_METHOD(sha1, sha1:(NSString *)input resolver:(RCTPromiseResolveBlock)r
 
 @end
 
-@implementation AppDelegate
+@implementation AppDelegate {
+  NSDictionary *_launchOptions;
+  BOOL _rnnBootstrapped;
+}
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
   LXRegisterTrackPlayerLifecycleObserver();
-  RCTBridge *bridge = [[RCTBridge alloc] initWithDelegate:self launchOptions:launchOptions];
+  _launchOptions = launchOptions;
+  return YES;
+}
+
+- (void)bootstrapReactNativeNavigationIfNeeded
+{
+  if (_rnnBootstrapped) {
+    return;
+  }
+  _rnnBootstrapped = YES;
+
+  if (self.window == nil) {
+    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+  }
+  self.window.backgroundColor = [UIColor systemBackgroundColor];
+
+  RCTBridge *bridge = [[RCTBridge alloc] initWithDelegate:self launchOptions:_launchOptions];
   [ReactNativeNavigation bootstrapWithBridge:bridge];
   self.initialProps = @{};
-
-  return YES;
 }
 
 - (NSArray<id<RCTBridgeModule>> *)extraModulesForBridge:(RCTBridge *)bridge {
@@ -4824,6 +4842,11 @@ RCT_REMAP_METHOD(sha1, sha1:(NSString *)input resolver:(RCTPromiseResolveBlock)r
       configuration.delegateClass = [CarPlaySceneDelegate class];
       return configuration;
     }
+
+    UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default"
+                                                                      sessionRole:connectingSceneSession.role];
+    configuration.delegateClass = [SceneDelegate class];
+    return configuration;
   }
   return nil;
 }

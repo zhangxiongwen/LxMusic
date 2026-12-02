@@ -19,6 +19,7 @@
 		7699B88040F8A987B510C191 /* libPods-LxMusicMobile-LxMusicMobileTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 19F6CBCC0A4E27FBF8BF4A61 /* libPods-LxMusicMobile-LxMusicMobileTests.a */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		CA1D0E01A0F340D5B1E6A010 /* CarPlaySceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E00A0F340D5B1E6A010 /* CarPlaySceneDelegate.m */; };
+		CA1D0E06A0F340D5B1E6A010 /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E05A0F340D5B1E6A010 /* SceneDelegate.m */; };
 		CA1D0E03A0F340D5B1E6A010 /* CarPlay.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CA1D0E02A0F340D5B1E6A010 /* CarPlay.framework */; };
 		CA1D0E08A0F340D5B1E6A010 /* LXCarPlayManager.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E09A0F340D5B1E6A010 /* LXCarPlayManager.m */; };
 		CA1D0E0AA0F340D5B1E6A010 /* CarPlayModule.m in Sources */ = {isa = PBXBuildFile; fileRef = CA1D0E0BA0F340D5B1E6A010 /* CarPlayModule.m */; };
@@ -437,6 +438,7 @@
 			files = (
 				13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */,
 				CA1D0E01A0F340D5B1E6A010 /* CarPlaySceneDelegate.m in Sources */,
+				CA1D0E06A0F340D5B1E6A010 /* SceneDelegate.m in Sources */,
 				CA1D0E08A0F340D5B1E6A010 /* LXCarPlayManager.m in Sources */,
 				CA1D0E0AA0F340D5B1E6A010 /* CarPlayModule.m in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,

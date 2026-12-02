@@ -56,7 +56,7 @@ export default memo(() => {
   const [activeTab, setActiveTab] = useState<TabType>('recommend')
   const pagerViewRef = useRef<PagerView>(null)
   const theme = useTheme()
-  const isHomePageScrollEnabled = useSettingValue('common.homePageScroll')
+  const isHomePageScrollEnabled = false
   const navStatus = useSettingValue('common.navStatus')
   const visibleNavs = useMemo(() => {
     return NAV_MENUS.filter(
@@ -72,6 +72,8 @@ export default memo(() => {
         return Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5 && Math.abs(gestureState.dx) > 10
       },
       onPanResponderRelease: (evt, gestureState) => {
+        const top = commonState.componentIds[commonState.componentIds.length - 1]
+        if (top && top.name !== COMPONENT_IDS.home) return
         const { dx } = gestureState
         const currentIndex = visibleNavs.findIndex((nav) => nav.id === activeNavId)
         if (dx > 50 && currentIndex > 0) {

@@ -15,6 +15,7 @@ import { COMPONENT_IDS, NAV_MENUS } from '@/config/constant'
 import { useSettingValue } from '@/store/setting/hook'
 import { useNavActiveId } from '@/store/common/hook'
 import { setNavActiveId } from '@/core/common'
+import { navigations } from '@/navigation'
 
 const Tabs = ({
   activeTab,
@@ -98,7 +99,7 @@ export default memo(() => {
   const selectedPlaylistRef = useRef(selectedPlaylist)
   selectedPlaylistRef.current = selectedPlaylist
   const theme = useTheme()
-  const isHomePageScrollEnabled = useSettingValue('common.homePageScroll')
+  const isHomePageScrollEnabled = false
   const navStatus = useSettingValue('common.navStatus')
   const visibleNavs = useMemo(() => {
     return NAV_MENUS.filter(
@@ -114,6 +115,8 @@ export default memo(() => {
         return Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5 && Math.abs(gestureState.dx) > 10
       },
       onPanResponderRelease: (evt, gestureState) => {
+        const top = commonState.componentIds[commonState.componentIds.length - 1]
+        if (top && top.name !== COMPONENT_IDS.home) return
         const { dx } = gestureState
         const currentIndex = visibleNavs.findIndex(nav => nav.id === activeNavId)
         if (activeTab === 'songs' && dx > 50 && currentIndex > 0) {
@@ -140,7 +143,7 @@ export default memo(() => {
   }, [activeTab])
 
   const handleOpenDetail = useCallback((playlistInfo: ListInfoItem) => {
-    setSelectedPlaylist(playlistInfo)
+    navigations.openSonglistDetail(playlistInfo)
   }, [])
 
   const handleCloseDetail = useCallback(() => {

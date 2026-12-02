@@ -8,13 +8,11 @@ import ControlBtn from './components/ControlBtn'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
-import { Icon } from '@/components/common/Icon'
 import { navigations } from '@/navigation'
 import { PLAY_DETAIL_SCREEN } from '@/navigation/screenNames'
 import commonState from '@/store/common/state'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import PlayerPlaylist, { PlayerPlaylistType } from '@/components/player/PlayerPlaylist.tsx'
-import MiniProgressBar from "@/components/player/PlayerBar/components/MiniProgressBar.tsx"
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 
@@ -110,9 +108,13 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
     () => {
       return (
         <View style={styles.wrapper}>
-          <View style={styles.container} {...panResponder.panHandlers}>
-            <MiniProgressBar />
-
+          <View
+            style={[
+              styles.container,
+              { backgroundColor: theme.isDark ? '#2C2C2E' : '#FFFFFF' },
+            ]}
+            {...panResponder.panHandlers}
+          >
             <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
               <Pic isHome={isHome} />
               <View style={styles.center}>
@@ -121,10 +123,7 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
               </View>
             </TouchableOpacity>
             <View style={styles.right}>
-              <ControlBtn />
-              <TouchableOpacity style={styles.menuBtn} onPress={handleShowPlaylist}>
-                <Icon name="menu" color={theme['c-button-font']} size={22} />
-              </TouchableOpacity>
+              <ControlBtn onShowPlaylist={handleShowPlaylist} />
             </View>
           </View>
         </View>
@@ -143,30 +142,23 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
 
 const styles = createStyle({
   wrapper: {
-    paddingHorizontal: 16,
-    paddingBottom: 18,
-    paddingTop: 4,
+    paddingHorizontal: 4,
+    paddingBottom: 0,
+    paddingTop: 6,
   },
   container: {
     width: '100%',
-    paddingVertical: 10,
-    paddingLeft: 12,
-    paddingRight: 12,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    height: 52,
+    paddingLeft: 8,
+    paddingRight: 7,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
-    borderWidth: 0.5,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
-    shadowColor: 'rgba(0, 0, 0, 0.15)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 4,
-    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 8,
   },
   left: {
     flexGrow: 1,
@@ -178,25 +170,15 @@ const styles = createStyle({
     flexDirection: 'column',
     flexGrow: 1,
     flexShrink: 1,
-    paddingLeft: 5,
-    height: '100%',
-    // justifyContent: 'space-evenly',
-    // height: 48,
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
+    paddingLeft: 8,
+    height: 38,
+    justifyContent: 'space-between',
   },
   right: {
     flexDirection: 'row',
     alignItems: 'center',
     flexGrow: 0,
     flexShrink: 0,
-    paddingLeft: 5,
-    paddingRight: 5,
-  },
-  menuBtn: {
-    width: 46,
-    height: 46,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   // row: {
   //   flexDirection: 'row',

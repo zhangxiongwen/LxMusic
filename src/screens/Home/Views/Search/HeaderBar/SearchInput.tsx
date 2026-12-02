@@ -1,6 +1,8 @@
 import { useCallback, useRef, forwardRef, useImperativeHandle, useState } from 'react'
-// import { StyleSheet } from 'react-native'
+import { View } from 'react-native'
 import Input, { type InputType, type InputProps } from '@/components/common/Input'
+import { Icon } from '@/components/common/Icon'
+import { useTheme } from '@/store/theme/hook'
 
 export interface SearchInputProps {
   onChangeText: (text: string) => void
@@ -21,6 +23,7 @@ export default forwardRef<SearchInputType, SearchInputProps>(
     // const theme = useTheme()
     const [text, setText] = useState('')
     const inputRef = useRef<InputType>(null)
+    const theme = useTheme()
 
     useImperativeHandle(ref, () => ({
       // getText() {
@@ -56,18 +59,33 @@ export default forwardRef<SearchInputType, SearchInputProps>(
     )
 
     return (
-      <Input
-        ref={inputRef}
-        placeholder="Search for something..."
-        value={text}
-        onChangeText={handleChangeText}
-        // style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
-        onBlur={onBlur}
-        onSubmitEditing={handleSubmit}
-        onClearText={handleClearText}
-        onTouchStart={onTouchStart}
-        clearBtn
-      />
+      <View style={styles.field}>
+        <Icon name="search-2" size={14} color={theme['c-primary-dark-100-alpha-600']} />
+        <Input
+          ref={inputRef}
+          placeholder="搜索"
+          value={text}
+          onChangeText={handleChangeText}
+          style={styles.input}
+          onBlur={onBlur}
+          onSubmitEditing={handleSubmit}
+          onClearText={handleClearText}
+          onTouchStart={onTouchStart}
+          clearBtn
+        />
+      </View>
     )
   }
 )
+
+const styles = {
+  field: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    paddingLeft: 8,
+  },
+  input: {
+    paddingLeft: 6,
+  },
+}

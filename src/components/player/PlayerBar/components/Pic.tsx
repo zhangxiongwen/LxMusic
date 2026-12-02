@@ -1,27 +1,61 @@
-import { StyleSheet, TouchableOpacity } from 'react-native'
+import { useEffect, useRef } from 'react'
+import { Animated, Easing, StyleSheet, TouchableOpacity } from 'react-native'
 import { navigations } from '@/navigation'
-import { usePlayerMusicInfo } from '@/store/player/hook'
+import { useIsPlay, usePlayerMusicInfo } from '@/store/player/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 import Image from '@/components/common/Image'
-import { useCallback, useRef } from 'react'
+import { useCallback } from 'react'
 import { setLoadErrorPicUrl, setMusicInfo } from '@/core/player/playInfo'
 
-const PIC_HEIGHT = scaleSizeH(46)
+const PIC_HEIGHT = scaleSizeH(38)
 
 const styles = StyleSheet.create({
   image: {
     width: PIC_HEIGHT,
     height: PIC_HEIGHT,
-    borderRadius: 2,
+    borderRadius: PIC_HEIGHT / 2,
+    backgroundColor: '#E8E8EA',
   },
 })
 
+const TURN_MS = 16000
+
 export default ({ isHome }: { isHome: boolean }) => {
   const musicInfo = usePlayerMusicInfo()
+  const isPlay = useIsPlay()
   const longPressedRef = useRef(false)
+  const spin = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    if (!isPlay) return
+    let stopped = false
+    const turn = () => {
+      if (stopped) return
+      const current = ((spin as unknown as { _value: number })._value ?? 0) % 360
+      spin.setValue(current)
+      Animated.timing(spin, {
+        toValue: current + 360,
+        duration: TURN_MS,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished && !stopped) turn()
+      })
+    }
+    turn()
+    return () => {
+      stopped = true
+      spin.stopAnimation()
+    }
+  }, [isPlay, spin])
+
+  const rotate = spin.interpolate({
+    inputRange: [0, 360],
+    outputRange: ['0deg', '360deg'],
+  })
 
   const handlePress = () => {
     if (longPressedRef.current) {
@@ -49,11 +83,13 @@ export default ({ isHome }: { isHome: boolean }) => {
 
   return (
     <TouchableOpacity onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7}>
-      <Image
-        url={musicInfo.pic}
-        style={styles.image}
-        onError={handleError}
-      />
+      <Animated.View style={{ transform: [{ rotate }] }}>
+        <Image
+          url={musicInfo.pic}
+          style={styles.image}
+          onError={handleError}
+        />
+      </Animated.View>
     </TouchableOpacity>
   )
 }

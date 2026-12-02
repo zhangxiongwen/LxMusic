@@ -18,6 +18,7 @@ import { type ListInfoItem } from '@/store/songlist/state'
 import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
+import { navigations } from '@/navigation'
 import listState from '@/store/list/state'
 import {setWySubscribedPlaylists, removeWySubscribedPlaylist, updateWySubscribedPlaylist} from "@/store/user/action.ts"
 import Menu, { type MenuType, type Position } from '@/components/common/Menu'
@@ -65,8 +66,7 @@ export default memo(() => {
         const musicInfo = playingMusicInfo && 'progress' in playingMusicInfo
           ? playingMusicInfo.metadata.musicInfo
           : playingMusicInfo
-        if (musicInfo) setScrollToMusicInfo(musicInfo as MusicInfoOnline)
-        setSelectedPlaylist(playlistInfo)
+        navigations.openSonglistDetail(playlistInfo, (musicInfo as MusicInfoOnline) ?? null)
       }
     }
 
@@ -137,7 +137,7 @@ export default memo(() => {
   }, []);
 
   const handleItemPress = useCallback((playlistInfo: ListInfoItem) => {
-    setSelectedPlaylist(playlistInfo)
+    navigations.openSonglistDetail(playlistInfo)
   }, [])
 
   const handleHeartbeatPress = useCallback(async (playlistInfo: ListInfoItem) => {

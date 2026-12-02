@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import {Keyboard, View} from 'react-native'
 import Search from '../Views/Search'
 import SongList from '../Views/SongList'
-import Mylist from '../Views/Mylist'
+import Mine from '../Views/Mine'
 import Leaderboard from '../Views/Leaderboard'
 import Setting from '../Views/Setting'
 import commonState, { type InitState as CommonState } from '@/store/common/state'
@@ -12,7 +12,6 @@ import PagerView, {
   type PagerViewOnPageSelectedEvent,
 } from 'react-native-pager-view'
 import { setNavActiveId } from '@/core/common'
-import settingState from '@/store/setting/state'
 import DailyRec from '../Views/DailyRec'
 import TXDailyRec from '../Views/DailyRec/TXDailyRec'
 import MyPlaylist from '../Views/MyPlaylist'
@@ -28,6 +27,7 @@ import LocalDownload from '../Views/LocalDownload'
 import TXPlaylist from '../Views/TxPlaylist'
 import KgPlaylist from '../Views/KgPlaylist'
 import KgDailyRec from '../Views/KgDailyRec'
+import Recommend from '../Views/Recommend'
 
 const hideKeys = ['list.isShowAlbumName', 'list.isShowInterval'] as Readonly<
   Array<keyof LX.AppSetting>
@@ -240,7 +240,7 @@ const TXDailyRecPage = () => {
 
 const MylistPage = () => {
   const [visible, setVisible] = useState(commonState.navActiveId == 'nav_love')
-  const component = useMemo(() => <Mylist />, [])
+  const component = useMemo(() => <Mine />, [])
   useEffect(() => {
     let currentId: CommonState['navActiveId'] = commonState.navActiveId
     const handleNavIdUpdate = (id: CommonState['navActiveId']) => {
@@ -563,6 +563,25 @@ const KgDailyRecPage = () => {
   return visible ? component : null
 }
 
+const RecommendPage = () => {
+  const [visible, setVisible] = useState(commonState.navActiveId == 'nav_recommend')
+  const component = useMemo(() => <Recommend />, [])
+  useEffect(() => {
+    const handleNavIdUpdate = (id: CommonState['navActiveId']) => {
+      if (id == 'nav_recommend') {
+        requestAnimationFrame(() => {
+          setVisible(true)
+        })
+      }
+    }
+    global.state_event.on('navActiveIdUpdated', handleNavIdUpdate)
+    return () => {
+      global.state_event.off('navActiveIdUpdated', handleNavIdUpdate)
+    }
+  }, [])
+  return visible ? component : null
+}
+
 const SettingPage = () => {
   const [visible, setVisible] = useState(commonState.navActiveId == 'nav_setting')
   const component = useMemo(() => <Setting />, [])
@@ -596,14 +615,15 @@ const Main = () => {
   // 都没有再回退 navOrder。
   // 注意：分组开启时 DrawerNav 会通过 NAV_GROUPS 显示 group children（如云盘下的 WebDAV），
   // 如果老用户的 navOrder 里缺少这些子项，必须补进 PagerView 页面列表，否则点击会 fallback 到第一页。
-  const effectiveOrder = useMemo(() => {
+  const effectiveOrder = useMemo((): NAV_ID_Type[] => {
     if (!navGroupEnabled) return getEffectiveFlatOrder(navFlatOrder, navOrder);
     const allMenuIds = NAV_MENUS.map(m => m.id)
     // 过滤已废弃的菜单 id，避免老用户持久化顺序里的残留项渲染成未知页面
-    const baseOrder = (navOrder || []).filter((id: string) => allMenuIds.includes(id)) as NAV_ID_Type[];
+    const baseOrder = ((navOrder || []) as string[]).filter((id): id is NAV_ID_Type => (allMenuIds as readonly string[]).includes(id));
     const groupChildIds = NAV_GROUPS.flatMap(g => g.children) as NAV_ID_Type[];
     const missing = groupChildIds.filter(id => !baseOrder.includes(id));
-    return missing.length ? [...baseOrder, ...missing] : baseOrder;
+    const withGroups = missing.length ? [...baseOrder, ...missing] : baseOrder;
+    return withGroups.includes('nav_recommend') ? withGroups : (['nav_recommend', ...withGroups] as NAV_ID_Type[]);
   }, [navGroupEnabled, navFlatOrder, navOrder]);
 
   const visibleNavs = useMemo(() => {
@@ -698,7 +718,7 @@ const Main = () => {
   useEffect(() => {
     const handleUpdate = (id: CommonState['navActiveId']) => {
       setActiveNavIdState(id)
-      pagerViewRef.current?.setScrollEnabled(!!settingState.setting['common.homePageScroll'] && id !== 'nav_play_history');
+      pagerViewRef.current?.setScrollEnabled(false);
       // 播放历史是浮层，切到它时不要同步 PagerView 页面，否则 setPageWithoutAnimation(0)
       // 会触发 onPageSelected，进而把 navActiveId 又覆盖成我的列表。
       if (id === 'nav_play_history') return
@@ -712,25 +732,15 @@ const Main = () => {
         pagerViewRef.current?.setPageWithoutAnimation(index);
       }
     };
-    const handleConfigUpdate = (
-      keys: Array<keyof LX.AppSetting>,
-      setting: Partial<LX.AppSetting>
-    ) => {
-      if (!keys.includes('common.homePageScroll')) return;
-      const activeId = commonState.navActiveId;
-      pagerViewRef.current?.setScrollEnabled(!!settingState.setting['common.homePageScroll'] && activeId !== 'nav_play_history');
-    };
-
     global.state_event.on('navActiveIdUpdated', handleUpdate);
-    global.state_event.on('configUpdated', handleConfigUpdate);
     return () => {
       global.state_event.off('navActiveIdUpdated', handleUpdate);
-      global.state_event.off('configUpdated', handleConfigUpdate);
     };
   }, [viewMap, visibleNavs]);
 
   const pages = useMemo(() => {
     const pageComponents: Partial<Record<NAV_ID_Type, ReactNode>> = {
+      nav_recommend: <RecommendPage />,
       nav_search: <SearchPage />,
       nav_songlist: <SongListPage />,
       nav_top: <LeaderboardPage />,
@@ -764,7 +774,7 @@ const Main = () => {
         offscreenPageLimit={1}
         onPageSelected={onPageSelected}
         onPageScrollStateChanged={onPageScrollStateChanged}
-        scrollEnabled={settingState.setting['common.homePageScroll'] && activeNavId !== 'nav_play_history'}
+        scrollEnabled={false}
         style={styles.pagerView}
       >
         {pages}

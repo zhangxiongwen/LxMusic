@@ -1,16 +1,11 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react'
-import { View } from 'react-native'
+import { forwardRef, useImperativeHandle, useState } from 'react'
+import { ScrollView, TouchableOpacity } from 'react-native'
 
-// import { useGetter, useDispatch } from '@/store'
-// import Tag from './Tag'
-// import OpenList from './OpenList'
 import { createStyle } from '@/utils/tools'
-// import { BorderWidths } from '@/theme'
-import SourceSelector, { type SourceSelectorType } from './SourceSelector'
 import { useTheme } from '@/store/theme/hook'
-// import { BorderWidths } from '@/theme'
-import ActiveListName, { type ActiveListNameType } from './ActiveListName'
-import { BorderWidths } from '@/theme'
+import Text from '@/components/common/Text'
+import leaderboardState, { type Source } from '@/store/leaderboard/state'
+import { useSourceListI18n } from '@/components/SourceSelector'
 
 export interface HeaderBarProps {
   onShowBound: () => void
@@ -21,39 +16,63 @@ export interface HeaderBarType {
   setBound: (source: LX.OnlineSource, id: string, name: string) => void
 }
 
-export default forwardRef<HeaderBarType, HeaderBarProps>(({ onShowBound, onSourceChange }, ref) => {
-  const activeListNameRef = useRef<ActiveListNameType>(null)
-  const sourceSelectorRef = useRef<SourceSelectorType>(null)
+export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSourceChange }, ref) => {
   const theme = useTheme()
+  const [source, setSource] = useState<Source>(leaderboardState.sources[0] ?? 'kw')
+  const tabs = useSourceListI18n(leaderboardState.sources)
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      setBound(source, id, name) {
-        sourceSelectorRef.current?.setSource(source)
-        activeListNameRef.current?.setBound(id, name)
-      },
-    }),
-    []
-  )
+  useImperativeHandle(ref, () => ({
+    setBound(nextSource) {
+      setSource(nextSource)
+    },
+  }), [])
 
   return (
-    <View style={{ ...styles.currentList, borderBottomColor: theme['c-border-background'] }}>
-      <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} />
-      <ActiveListName ref={activeListNameRef} onShowBound={onShowBound} />
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[styles.bar, { borderBottomColor: theme['c-border-background'] }]}
+      contentContainerStyle={styles.content}
+    >
+      {tabs.map((item) => {
+        const selected = item.action === source
+        return (
+          <TouchableOpacity
+            key={item.action}
+            activeOpacity={0.7}
+            style={[styles.tab, { backgroundColor: selected ? theme['c-primary-font'] : theme['c-button-background'] }]}
+            onPress={() => {
+              if (item.action === source) return
+              setSource(item.action)
+              onSourceChange(item.action)
+            }}
+          >
+            <Text size={13} color={selected ? '#FFFFFF' : theme['c-font']}>{item.label}</Text>
+          </TouchableOpacity>
+        )
+      })}
+    </ScrollView>
   )
 })
 
 const styles = createStyle({
-  currentList: {
-    flexDirection: 'row',
-    height: 38,
-    zIndex: 2,
-    // paddingRight: 10,
-    borderBottomWidth: BorderWidths.normal,
+  bar: {
+    flexGrow: 0,
+    borderBottomWidth: 0.5,
   },
-  selector: {
-    width: 86,
+  content: {
+    alignItems: 'center',
+    paddingLeft: 10,
+    paddingRight: 10,
+    height: 44,
+  },
+  tab: {
+    height: 28,
+    paddingLeft: 12,
+    paddingRight: 12,
+    marginRight: 8,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 })

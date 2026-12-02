@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
-import { TouchableOpacity } from 'react-native'
+import { TouchableOpacity, View } from 'react-native'
 
 import { Icon } from '@/components/common/Icon'
 import { BorderWidths } from '@/theme'
@@ -20,15 +20,18 @@ export interface ActiveListProps {
   showCover: boolean
   onToggleView: () => void
   onBack?: () => void
+  locked?: boolean
+  lockedListId?: string
 }
 export interface ActiveListType {
   setVisibleBar: (visible: boolean) => void
 }
 
 export default forwardRef<ActiveListType, ActiveListProps>(
-  ({ onShowSearchBar, onScrollToTop, showCover, onToggleView, onBack }, ref) => {
+  ({ onShowSearchBar, onScrollToTop, showCover, onToggleView, onBack, locked, lockedListId }, ref) => {
     const theme = useTheme()
-    const currentListId = useActiveListId()
+    const activeListId = useActiveListId()
+    const currentListId = lockedListId || activeListId
     const fetching = useListFetching(currentListId)
     const langId = useSettingValue('common.langId')
     const currentListName = useMemo(() => {
@@ -56,14 +59,15 @@ export default forwardRef<ActiveListType, ActiveListProps>(
     }
 
     useEffect(() => {
+      if (locked) return
       void getListPrevSelectId().then((id) => {
         setActiveList(id)
       })
-    }, [])
+    }, [locked])
 
     return (
       <TouchableOpacity
-        onPress={onBack || showList}
+        onPress={locked ? onScrollToTop : (onBack || showList)}
         onLongPress={onScrollToTop}
         style={{
           ...styles.currentList,
@@ -71,12 +75,14 @@ export default forwardRef<ActiveListType, ActiveListProps>(
           borderBottomColor: theme['c-border-background'],
         }}
       >
-        <Icon
-          style={styles.currentListIcon}
-          color={theme['c-button-font']}
-          name={onBack ? 'chevron-left' : 'chevron-right'}
-          size={onBack ? 18 : 12}
-        />
+        {locked ? <View style={styles.lockedSpace} /> : (
+          <Icon
+            style={styles.currentListIcon}
+            color={theme['c-button-font']}
+            name={onBack ? 'chevron-left' : 'chevron-right'}
+            size={onBack ? 18 : 12}
+          />
+        )}
         {fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null}
         <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>
           {onBack ? '返回' : currentListName}
@@ -100,6 +106,9 @@ const styles = createStyle({
     alignItems: 'center',
     borderBottomWidth: BorderWidths.normal,
     // backgroundColor: 'rgba(0,0,0,0.2)',
+  },
+  lockedSpace: {
+    width: 15,
   },
   currentListIcon: {
     paddingLeft: 15,

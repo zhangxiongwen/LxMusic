@@ -44,9 +44,10 @@ import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/Simi
 
 export interface MusicListProps {
   onBack?: () => void
+  listId?: string
 }
 
-export default ({ onBack }: MusicListProps) => {
+export default ({ onBack, listId }: MusicListProps) => {
   const activeListRef = useRef<ActiveListType>(null)
   const listMusicSearchRef = useRef<ListMusicSearchType>(null)
   const listRef = useRef<ListType>(null)
@@ -167,14 +168,14 @@ export default ({ onBack }: MusicListProps) => {
         {
           musicInfo,
           index,
-          listId: listState.activeListId,
+          listId: listId || listState.activeListId,
           single: false,
           selectedList: listRef.current!.getSelectedList(),
         },
         position
       )
     },
-    []
+    [listId]
   )
   const handleShowSearch = useCallback(() => {
     isShowSearchBarModeBar.current = true
@@ -252,6 +253,8 @@ export default ({ onBack }: MusicListProps) => {
           showCover={showCover}
           onToggleView={handleToggleView}
           onBack={onBack}
+          locked={!!listId}
+          lockedListId={listId}
         />
         <MultipleModeBar
           ref={multipleModeBarRef}
@@ -274,8 +277,9 @@ export default ({ onBack }: MusicListProps) => {
           onMuiltSelectMode={hancelMultiSelect}
           onSelectAll={(isAll) => multipleModeBarRef.current?.setIsSelectAll(isAll)}
           showCover={showCover}
+          listId={listId}
         />
-        <ListMusicSearch ref={listMusicSearchRef} onScrollToInfo={handleScrollToInfo} />
+        <ListMusicSearch ref={listMusicSearchRef} listId={listId} onScrollToInfo={handleScrollToInfo} />
       </View>
       <ListMusicAdd ref={listMusicAddRef} onAdded={hancelExitSelect} />
       <ListMusicMultiAdd ref={listMusicMultiAddRef} onAdded={hancelExitSelect} />

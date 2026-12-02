@@ -28,6 +28,7 @@ export interface ListProps {
   onMuiltSelectMode: () => void
   onSelectAll: (isAll: boolean) => void
   showCover: boolean
+  listId?: string
 }
 export interface ListType {
   setIsMultiSelectMode: (isMultiSelectMode: boolean) => void
@@ -38,20 +39,21 @@ export interface ListType {
   scrollToTop: () => void
 }
 
-const usePlayIndex = () => {
+const usePlayIndex = (boundListId?: string) => {
   const activeListId = useActiveListId()
   const playMusicInfo = usePlayMusicInfo()
   const playInfo = usePlayInfo()
+  const targetId = boundListId || activeListId
 
   const playIndex = useMemo(() => {
-    return playMusicInfo.listId == activeListId ? playInfo.playIndex : -1
-  }, [activeListId, playInfo.playIndex, playMusicInfo.listId])
+    return playMusicInfo.listId == targetId ? playInfo.playIndex : -1
+  }, [targetId, playInfo.playIndex, playMusicInfo.listId])
 
   return playIndex
 }
 
 const List = forwardRef<ListType, ListProps>(
-  ({ onShowMenu, onMuiltSelectMode, onSelectAll, showCover }, ref) => {
+  ({ onShowMenu, onMuiltSelectMode, onSelectAll, showCover, listId }, ref) => {
     // const t = useI18n()
     const flatListRef = useRef<FlatList>(null)
     const [currentList, setList] = useState<LX.List.ListMusics>([])
@@ -99,7 +101,7 @@ const List = forwardRef<ListType, ListProps>(
         return selectedListRef.current
       },
       scrollToInfo(info) {
-        void getListMusics(listState.activeListId).then((list) => {
+        void getListMusics(listId || listState.activeListId).then((list) => {
           const index = list.findIndex((m) => m.id == info.id)
           if (index < 0) return
           flatListRef.current?.scrollToIndex({
@@ -163,8 +165,8 @@ const List = forwardRef<ListType, ListProps>(
           })
       }
       const handleChange = (ids: string[]) => {
-        if (!ids.includes(listState.activeListId)) return
-        const id = listState.activeListId
+        const id = listId || listState.activeListId
+        if (!ids.includes(id)) return
         void getListMusics(id).then((list) => {
           if (currentListIdRef.current != id) return
           selectedListRef.current = []
@@ -184,11 +186,22 @@ const List = forwardRef<ListType, ListProps>(
 
       const handleJumpPosition = () => {
         requestAnimationFrame(() => {
-          const listId = playerState.playMusicInfo.listId
-          if (!listId) return
-          if (listId != listState.activeListId) {
-            setActiveList(listId)
-            if (currentListIdRef.current != listId) waitJumpListPositionRef.current = true
+          const playListId = playerState.playMusicInfo.listId
+          if (!playListId) return
+          if (listId) {
+            if (playListId != listId || playerState.playInfo.playIndex < 0) return
+            try {
+              flatListRef.current?.scrollToIndex({
+                index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)),
+                viewPosition: 0.3,
+                animated: true,
+              })
+            } catch {}
+            return
+          }
+          if (playListId != listState.activeListId) {
+            setActiveList(playListId)
+            if (currentListIdRef.current != playListId) waitJumpListPositionRef.current = true
           } else if (playerState.playInfo.playIndex > -1) {
             if (isUpdateingList) waitJumpListPositionRef.current = true
             else {
@@ -203,7 +216,9 @@ const List = forwardRef<ListType, ListProps>(
           }
         })
       }
-      if (global.lx.jumpMyListPosition) {
+      if (listId) {
+        updateList(listId)
+      } else if (global.lx.jumpMyListPosition) {
         global.lx.jumpMyListPosition = false
         if (playerState.playMusicInfo.listId) {
           waitJumpListPositionRef.current = true
@@ -222,9 +237,9 @@ const List = forwardRef<ListType, ListProps>(
       }
     }, [])
 
-    const activeIndex = usePlayIndex()
+    const activeIndex = usePlayIndex(listId)
     const handlePlay = (index: number) => {
-      void playList(listState.activeListId, index)
+      void playList(listId || listState.activeListId, index)
     }
 
     const handleUpdateSelectedList = (newList: LX.List.ListMusics) => {
@@ -290,7 +305,7 @@ const List = forwardRef<ListType, ListProps>(
         listFirstScrollRef.current = false
         return
       }
-      void saveListPosition(listState.activeListId, nativeEvent.contentOffset.y)
+      void saveListPosition(listId || listState.activeListId, nativeEvent.contentOffset.y)
     }
 
     // renderItem 引用必须永远不变：每次 List 重新渲染时若 renderItem 是新函数，

@@ -51,7 +51,7 @@ export default ({ isHome }: { isHome: boolean }) => {
       onPress={handlePress}
       activeOpacity={0.7}
     >
-      <Text color={theme['c-font-label']} numberOfLines={1}>
+      <Text color={theme['c-font']} size={14} numberOfLines={1} style={styles.title}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -81,9 +81,10 @@ export default ({ isHome }: { isHome: boolean }) => {
 const styles = createStyle({
   container: {
     width: '100%',
-    paddingHorizontal: 2,
-    // paddingBottom: 4,
-    // height: '50%',
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
+    paddingLeft: 0,
+    paddingRight: 0,
+  },
+  title: {
+    fontWeight: '600',
   },
 })

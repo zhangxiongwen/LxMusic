@@ -6,8 +6,7 @@ import { type SearchType } from '@/store/search/state'
 import DownloadTask = LX.Download.DownloadTask
 import playerState from '@/store/player/state'
 import listState from '@/store/list/state'
-import userState from '@/store/user/state'
-import {COMPONENT_IDS, LIST_IDS, type NAV_ID_Type} from '@/config/constant'
+import {COMPONENT_IDS, LIST_IDS} from '@/config/constant'
 import {navigations} from "@/navigation";
 import {getDailyRecCache} from "@/utils/data.ts";
 import {toast} from "@/utils/tools.ts";
@@ -185,6 +184,10 @@ export class AppEvent extends Event {
     this.emit('changeMenuVisible', visible)
   }
 
+  openBoard(source: LX.OnlineSource, id: string) {
+    this.emit('openBoard', source, id)
+  }
+
   /**
    * Search type changed event
    * @param type
@@ -208,12 +211,9 @@ export class AppEvent extends Event {
     const musicInfo = rawMusicInfo && 'progress' in rawMusicInfo ? rawMusicInfo.metadata.musicInfo : rawMusicInfo
 
     if (!listId || !musicInfo) {
-      if (commonState.navActiveId === 'nav_love') {
-        this.emit('jumpListPosition')
-      } else {
-        setNavActiveId('nav_love')
-        setTimeout(() => this.emit('jumpListPosition'), 200)
-      }
+      const opened = await navigations.showMyListScreen()
+      if (commonState.navActiveId !== 'nav_love') setNavActiveId('nav_love')
+      setTimeout(() => this.emit('jumpListPosition'), opened ? 500 : 200)
       return
     }
 
@@ -248,35 +248,21 @@ export class AppEvent extends Event {
       }
     } else if (listId.includes('__')) {
       const [source, sourceId] = listId.split('__')
-      let targetNavId: NAV_ID_Type = 'nav_songlist'
-
-      if (source === 'tx') {
-        targetNavId = 'nav_tx_playlist'
-        if (commonState.navActiveId !== targetNavId) {
-          global.lx.jumpTxPlaylistPosition = true
-          setNavActiveId(targetNavId)
-        }
-      } else if (source === 'kg') {
-        targetNavId = 'nav_kg_playlist'
-        if (commonState.navActiveId !== targetNavId) {
-          global.lx.jumpKgPlaylistPosition = true
-          setNavActiveId(targetNavId)
-        }
-      } else if (source === 'wy') {
-        const isSubscribed = userState.wy_subscribed_playlists.some(p => String(p.id) === sourceId)
-        targetNavId = isSubscribed ? 'nav_my_playlist' : 'nav_songlist'
-        if (commonState.navActiveId !== targetNavId) {
-          global.lx.jumpMyListPosition = true
-          setNavActiveId(targetNavId)
-        }
-      } else {
-        if (commonState.navActiveId !== targetNavId) {
-          global.lx.jumpMyListPosition = true
-          setNavActiveId(targetNavId)
-        }
+      if (currentComponent?.name !== COMPONENT_IDS.songlistDetail) {
+        navigations.openSonglistDetail({
+          id: sourceId,
+          source: source as LX.OnlineSource,
+          name: musicInfo.name || '',
+          singer: musicInfo.singer || '',
+          author: musicInfo.singer || '',
+          play_count: '',
+          img: '',
+        } as any, musicInfo as LX.Music.MusicInfoOnline)
+        navigatedToDetail = true
       }
     } else if (listId.startsWith('dailyrec_wy')) {
-      setNavActiveId('nav_daily_rec')
+      navigations.openLibraryPage('nav_daily_rec')
+      navigatedToDetail = true
     } else if (listId === 'similar_songs_list') {
       if (currentComponent?.name !== COMPONENT_IDS.SIMILAR_SONGS_SCREEN) {
         const cache = await getDailyRecCache();
@@ -290,11 +276,10 @@ export class AppEvent extends Event {
         navigatedToDetail = true;
       }
     } else {
-      const targetNavId: NAV_ID_Type = 'nav_love'
-      if (commonState.navActiveId !== targetNavId) {
-        global.lx.jumpMyListPosition = true
-        setNavActiveId(targetNavId)
-      }
+      global.lx.jumpMyListPosition = true
+      if (commonState.navActiveId !== 'nav_love') setNavActiveId('nav_love')
+      const opened = await navigations.showMyListScreen()
+      if (opened) navigatedToDetail = true
     }
 
     setTimeout(() => {

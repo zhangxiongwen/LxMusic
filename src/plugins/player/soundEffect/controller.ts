@@ -101,7 +101,7 @@ const buildCurrentConvolutionConfig = (): SoundEffectConvolutionConfig => {
 const buildCurrentPannerConfig = (): SoundEffectPannerConfig => {
   const setting = settingState.setting
   return {
-    enabled: setting['player.soundEffect.panner.enable'],
+    enabled: !!setting['player.soundEffect.panner.enable'],
     soundR: normalizePannerSoundR(setting['player.soundEffect.panner.soundR']),
     speed: normalizePannerSpeed(setting['player.soundEffect.panner.speed']),
   }

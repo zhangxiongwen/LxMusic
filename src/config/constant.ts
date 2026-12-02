@@ -18,6 +18,8 @@ export const LIST_IDS = {
 
 export enum COMPONENT_IDS {
   home = 'home',
+  settingDetail = 'settingDetail',
+  libraryPage = 'libraryPage',
   playDetail = 'playDetail',
   songlistDetail = 'songlistDetail',
   comment = 'comment',
@@ -102,6 +104,7 @@ export const storageDataPrefixOld = {
 export const APP_PROVIDER_NAME = 'com.lxwalnut.music.mobile.provider'
 
 export const NAV_MENUS = [
+  { id: 'nav_recommend', icon: 'home' },
   { id: 'nav_search', icon: 'search-2' },
   { id: 'nav_love', icon: 'love' },
   { id: 'nav_my_playlist', icon: 'album' },
@@ -218,6 +221,6 @@ export const DEFAULT_SETTING = {
   },
 
   viewPrevState: {
-    id: 'nav_search' as NAV_ID_Type,
+    id: 'nav_recommend' as NAV_ID_Type,
   },
 }

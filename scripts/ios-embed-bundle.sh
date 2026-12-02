@@ -29,7 +29,7 @@ if [[ ! -f "$HERMESC" ]]; then
 fi
 
 echo "==> Hermes bytecode (compiler -Og)"
-TMP_HBC="$(mktemp /tmp/lx-hermes-XXXXXX.hbc)"
+TMP_HBC="$(mktemp -t lx-hermes).hbc"
 hermesc_ok=0
 for attempt in 1 2 3; do
   echo "hermesc attempt $attempt"

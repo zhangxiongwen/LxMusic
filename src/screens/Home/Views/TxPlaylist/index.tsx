@@ -18,6 +18,7 @@ import Input from '@/components/common/Input'
 import playerState from '@/store/player/state'
 import listState from '@/store/list/state'
 import { LIST_IDS } from '@/config/constant'
+import { navigations } from '@/navigation'
 
 interface PlaylistInfo {
   id: string
@@ -181,7 +182,7 @@ export default memo(() => {
       userId: '',
       total: info.songCount,
     }
-    setSelectedPlaylist(playlistInfo)
+    navigations.openSonglistDetail(playlistInfo as any)
   }, [])
 
   const handleBack = useCallback(() => {

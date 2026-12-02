@@ -1,19 +1,24 @@
 import { Navigation } from 'react-native-navigation'
-import { InteractionManager, Platform } from 'react-native'
+import { InteractionManager } from 'react-native'
 
 import {
   HOME_SCREEN,
+  SETTING_DETAIL_SCREEN,
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   SIMILAR_SONGS_SCREEN,
   COMMENT_SCREEN, ARTIST_DETAIL_SCREEN, ALBUM_DETAIL_SCREEN, DOWNLOAD_MANAGER_SCREEN,
+  LIBRARY_SCREEN,
 } from './screenNames'
+import { pushedPageOptions } from './pushedPage'
+import { pop } from './utils'
+import { currentLibraryPage } from '@/screens/LibraryPage/state'
 
 import themeState from '@/store/theme/state'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import commonState from '@/store/common/state'
-import { NAV_SHEAR_NATIVE_IDS, COMPONENT_IDS } from '@/config/constant'
+import { COMPONENT_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { type ListInfoItem } from '@/store/songlist/state'
@@ -45,12 +50,8 @@ const guardPush = async (promise: Promise<string> | undefined, id: COMPONENT_IDS
   endPush(id)
 }
 
-// 横屏锁定：所有页面统一跟随 common.lockLandscape。
-// iOS 无 UtilsModule.setScreenOrientation，方向完全由 RNN 的 options.layout.orientation 控制，
-// 因此每个页面都必须显式设置，否则会回落到 App 默认方向、导致横屏体验断裂。
-// 注意：RNN 只识别 options.layout.orientation，写在 options 顶层不会生效。
-const getScreenOrientation = (): ('landscape' | 'portrait')[] =>
-  settingState.setting['common.lockLandscape'] ? ['landscape'] : ['portrait']
+// 手机端固定竖屏。RNN 只识别 options.layout.orientation，写在 options 顶层不会生效。
+const getScreenOrientation = (): ('landscape' | 'portrait')[] => ['portrait']
 
 
 export async function pushHomeScreen() {
@@ -101,16 +102,6 @@ export async function pushHomeScreen() {
   */
 
   const theme = themeState.theme
-  const lockLandscape = settingState.setting['common.lockLandscape']
-
-  if (lockLandscape) {
-    setTimeout(() => {
-      if (Platform.OS !== 'ios') {
-        const { setScreenOrientation } = require('@/utils/nativeModules/utils')
-        setScreenOrientation('landscape')
-      }
-    }, 500)
-  }
 
   return Navigation.setRoot({
     root: {
@@ -245,9 +236,8 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
   })
 }
 
-export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem) {
+export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem, initialScrollToInfo: LX.Music.MusicInfoOnline | null = null) {
   if (!startPush(COMPONENT_IDS.songlistDetail)) return
-  const theme = themeState.theme
 
   requestAnimationFrame(() => {
     void guardPush(Navigation.push(componentId, {
@@ -255,104 +245,9 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
         name: SONGLIST_DETAIL_SCREEN,
         passProps: {
           info,
+          initialScrollToInfo,
         },
-        options: {
-          topBar: {
-            visible: false,
-            height: 0,
-            drawBehind: false,
-          },
-          statusBar: {
-            drawBehind: true,
-            visible: true,
-            style: getStatusBarStyle(theme.isDark),
-            backgroundColor: 'transparent',
-          },
-          navigationBar: {
-            visible: true,
-            backgroundColor: theme['c-content-background'],
-          },
-          layout: {
-            orientation: getScreenOrientation(),
-            componentBackgroundColor: theme['c-content-background'],
-                  fitSystemWindows: false,
-                  // @ts-expect-error RNN 运行期支持的安全区选项，当前类型未声明
-                  safeAreaInsets: {
-                    top: 'always',
-                    bottom: 'always',
-                  },
-          },
-          animations: {
-            push: {
-              sharedElementTransitions: [
-                {
-                  fromId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${info.id}`,
-                  toId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`,
-                  interpolation: { type: 'spring' },
-                },
-              ],
-              elementTransitions: [
-                {
-                  id: NAV_SHEAR_NATIVE_IDS.songlistDetail_title,
-                  alpha: {
-                    from: 0, // We don't declare 'to' value as that is the element's current alpha value, here we're essentially animating from 0 to 1
-                    duration: 300,
-                  },
-                  translationX: {
-                    from: 16, // Animate translationX from 16dp to 0dp
-                    duration: 300,
-                  },
-                },
-              ],
-              // content: {
-              //   scaleX: {
-              //     from: 1.2,
-              //     to: 1,
-              //     duration: 200,
-              //   },
-              //   scaleY: {
-              //     from: 1.2,
-              //     to: 1,
-              //     duration: 200,
-              //   },
-              //   alpha: {
-              //     from: 0,
-              //     to: 1,
-              //     duration: 200,
-              //   },
-              // },
-            },
-            pop: {
-              sharedElementTransitions: [
-                {
-                  fromId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`,
-                  toId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${info.id}`,
-                  interpolation: { type: 'spring' },
-                },
-              ],
-              elementTransitions: [
-                {
-                  id: NAV_SHEAR_NATIVE_IDS.songlistDetail_title,
-                  alpha: {
-                    to: 0, // We don't declare 'to' value as that is the element's current alpha value, here we're essentially animating from 0 to 1
-                    duration: 300,
-                  },
-                  translationX: {
-                    to: 16, // Animate translationX from 16dp to 0dp
-                    duration: 300,
-                  },
-                },
-              ],
-              // content: {
-              //   alpha: {
-              //     from: 1,
-              //     to: 0,
-              //     duration: 200,
-              //   },
-              // },
-            },
-          },
-        },
+        options: pushedPageOptions(info.name || '歌单'),
       },
     }),
       COMPONENT_IDS.songlistDetail)
@@ -760,47 +655,13 @@ export function pushAlbumDetailScreen(componentId: string, albumInfo: any) {
 
 export function pushDownloadManagerScreen(componentId: string) {
   if (!startPush(COMPONENT_IDS.DOWNLOAD_MANAGER)) return
-  const theme = themeState.theme;
   void guardPush(Navigation.push(componentId, {
     component: {
       name: DOWNLOAD_MANAGER_SCREEN,
-      options: {
-        topBar: {
-          visible: false,
-          height: 0,
-        },
-        statusBar: {
-          drawBehind: true,
-          visible: true,
-          style: getStatusBarStyle(theme.isDark),
-          backgroundColor: 'transparent',
-        },
-        layout: {
-          orientation: getScreenOrientation(),
-          componentBackgroundColor: theme['c-content-background'],
-                  fitSystemWindows: false,
-        },
-        animations: {
-          push: {
-            content: {
-              translationX: {
-                from: windowSizeTools.getSize().width,
-                to: 0,
-                duration: 200,
-              },
-            },
-          },
-          pop: {
-            content: {
-              translationX: {
-                from: 0,
-                to: windowSizeTools.getSize().width,
-                duration: 200,
-              },
-            },
-          },
-        },
+      passProps: {
+        title: '下载管理',
       },
+      options: pushedPageOptions('下载管理'),
     },
   }),
     COMPONENT_IDS.DOWNLOAD_MANAGER)
@@ -857,4 +718,77 @@ export function pushSimilarSongsScreen(componentId: string, similarSongs: LX.Mus
     },
   }),
     COMPONENT_IDS.SIMILAR_SONGS_SCREEN)
+}
+
+export function pushSettingDetailScreen(componentId: string, screenId: string, title: string) {
+  if (!startPush(COMPONENT_IDS.settingDetail)) return
+  void guardPush(Navigation.push(componentId, {
+    component: {
+      name: SETTING_DETAIL_SCREEN,
+      passProps: {
+        screenId,
+        title,
+      },
+      options: pushedPageOptions(title),
+    },
+  }),
+    COMPONENT_IDS.settingDetail)
+}
+
+const LIBRARY_TITLES: Record<string, string> = {
+  nav_top: '排行榜',
+  nav_daily_rec: '网易每日推荐',
+  nav_tx_daily_rec: 'QQ每日推荐',
+  nav_kg_daily_rec: '酷狗每日推荐',
+  nav_tx_playlist: 'QQ歌单',
+  nav_kg_playlist: '酷狗歌单',
+  nav_my_playlist: '网易歌单',
+  nav_play_history: '播放历史',
+  nav_setting: '设置',
+  lists: '我的列表',
+  nav_local_download: '本地与下载',
+  nav_webdav: 'WebDAV',
+  nav_followed_artists: '网易关注歌手',
+  nav_subscribed_albums: '网易收藏专辑',
+}
+
+export function openLibraryPage(pageId: string, title?: string) {
+  if (currentLibraryPage() === pageId) return
+  const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
+  if (!componentId) return
+  pushLibraryScreen(componentId, pageId, title || LIBRARY_TITLES[pageId] || pageId)
+}
+
+export function openSonglistDetail(info: ListInfoItem, initialScrollToInfo: LX.Music.MusicInfoOnline | null = null) {
+  const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
+  if (!componentId) return
+  pushSonglistDetailScreen(componentId, info, initialScrollToInfo)
+}
+
+export function pushLibraryScreen(componentId: string, pageId: string, title: string) {
+  if (!startPush(COMPONENT_IDS.libraryPage)) return
+  void guardPush(Navigation.push(componentId, {
+    component: {
+      name: LIBRARY_SCREEN,
+      passProps: {
+        pageId,
+        title,
+      },
+      options: pushedPageOptions(title),
+    },
+  }),
+    COMPONENT_IDS.libraryPage)
+}
+
+export async function showMyListScreen() {
+  if (currentLibraryPage() === 'lists') return false
+  const top = commonState.componentIds[commonState.componentIds.length - 1]
+  if (top?.name === COMPONENT_IDS.libraryPage && top.id) {
+    await pop(top.id)
+  }
+  const homeId = commonState.componentIds.find(item => item.name === COMPONENT_IDS.home)?.id
+    ?? commonState.componentIds[commonState.componentIds.length - 1]?.id
+  if (!homeId) return false
+  pushLibraryScreen(homeId, 'lists', '我的列表')
+  return true
 }

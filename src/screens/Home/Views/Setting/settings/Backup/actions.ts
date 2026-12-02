@@ -269,13 +269,18 @@ export const handleImportList = (path: string) => {
     })
 }
 
+const afterPaint = () => new Promise<void>((resolve) => {
+  requestAnimationFrame(() => {
+    setTimeout(resolve, 32)
+  })
+})
+
 const exportAllList = async (path: string) => {
-  const data: LX.ConfigFile.AllDataV3 = JSON.parse(
-    JSON.stringify({
-      type: 'allData_v3',
-      data: await getAllDataForSync(),
-    })
-  )
+  await afterPaint()
+  const data: LX.ConfigFile.AllDataV3 = {
+    type: 'allData_v3',
+    data: await getAllDataForSync(),
+  }
 
   try {
     await handleSaveFile(path + '/lx_backup.lxmc', data)
@@ -300,12 +305,11 @@ export const handleExportList = (path: string) => {
 
 // iOS 导出：写入指定文件（供系统分享面板使用）
 export const handleExportListToFile = async (filePath: string) => {
-  const data: LX.ConfigFile.AllDataV3 = JSON.parse(
-    JSON.stringify({
-      type: 'allData_v3',
-      data: await getAllDataForSync(),
-    })
-  )
+  await afterPaint()
+  const data: LX.ConfigFile.AllDataV3 = {
+    type: 'allData_v3',
+    data: await getAllDataForSync(),
+  }
 
   try {
     await handleSaveFile(filePath, data)

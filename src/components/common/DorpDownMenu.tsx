@@ -8,6 +8,7 @@ import Button, { type BtnType, type BtnProps } from './Button'
 export interface DorpDownMenuProps<T extends Menus> extends Omit<MenuProps<T>, 'width'> {
   children: React.ReactNode
   btnStyle?: BtnProps['style']
+  menuWidth?: number
 }
 
 export default <T extends Menus>({
@@ -19,6 +20,7 @@ export default <T extends Menus>({
   children,
   activeId,
   btnStyle,
+  menuWidth,
 }: DorpDownMenuProps<T>) => {
   const buttonRef = useRef<BtnType>(null)
   const menuRef = useRef<MenuType>(null)
@@ -29,7 +31,7 @@ export default <T extends Menus>({
       menuRef.current?.show(
         { x: Math.ceil(px), y: Math.ceil(py), w: Math.ceil(width), h: Math.ceil(height) },
         {
-          width,
+          width: menuWidth && menuWidth > 0 ? menuWidth : width,
           height,
         }
       )

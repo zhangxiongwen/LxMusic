@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Recommend from '../Views/Recommend'
 import Search from '../Views/Search'
 import SongList from '../Views/SongList'
 import Mylist from '../Views/Mylist'
@@ -65,6 +66,8 @@ const Main = () => {
         return <Mylist />
       case 'nav_setting':
         return <Setting />
+      case 'nav_recommend':
+        return <Recommend />
       case 'nav_search':
       default:
         return <Search />

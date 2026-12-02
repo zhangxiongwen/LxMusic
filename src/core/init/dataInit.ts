@@ -3,7 +3,6 @@
 import { init as musicSdkInit } from '@/utils/musicSdk'
 import { getUserLists, setUserList } from '@/core/list'
 import { setNavActiveId } from '../common'
-import { getViewPrevState } from '@/utils/data'
 import { bootLog } from '@/utils/bootLog'
 import { getDislikeInfo, setDislikeInfo } from '@/core/dislikeList'
 import { unlink } from '@/utils/fs'
@@ -179,6 +178,6 @@ export default async (appSetting: LX.AppSetting) => {
     })
   }
 
-  setNavActiveId((await getViewPrevState()).id)
+  setNavActiveId('nav_recommend')
   void unlink(TEMP_FILE_PATH)
 }

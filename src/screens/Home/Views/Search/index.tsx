@@ -14,6 +14,7 @@ import List, { type ListType } from './List'
 import { addHistoryWord, setSearchText as setSearchState } from '@/core/search/search'
 import SonglistDetail from '../../../SonglistDetail'
 import {COMPONENT_IDS} from "@/config/constant.ts"
+import { navigations } from '@/navigation'
 import { useSettingValue } from '@/store/setting/hook'
 
 interface SearchInfo {
@@ -234,7 +235,7 @@ export default () => {
   }
 
   const handleOpenDetail = useCallback((item: ListInfoItem) => {
-    setSelectedList(item)
+    navigations.openSonglistDetail(item)
   }, [])
 
   return (

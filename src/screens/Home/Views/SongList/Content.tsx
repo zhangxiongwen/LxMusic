@@ -10,6 +10,7 @@ import SonglistDetail from '../../../SonglistDetail'
 import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
+import { navigations } from '@/navigation'
 import listState from '@/store/list/state'
 import { useWySubscribedPlaylists } from '@/store/user/hook'
 import MusicInfoOnline = LX.Music.MusicInfoOnline;
@@ -92,8 +93,7 @@ export default () => {
       const musicInfo = playingMusicInfo && 'progress' in playingMusicInfo
         ? playingMusicInfo.metadata.musicInfo
         : playingMusicInfo
-      if (musicInfo) setScrollToMusicInfo(musicInfo as MusicInfoOnline)
-      setSelectedList(targetListInfo)
+      navigations.openSonglistDetail(targetListInfo, (musicInfo as MusicInfoOnline) ?? null)
     }
     global.app_event.on('jumpListPosition', handleJumpPosition as () => Promise<void>)
     return () => {
@@ -134,7 +134,7 @@ export default () => {
   }
 
   const handleOpenDetail = useCallback((item: ListInfoItem) => {
-    setSelectedList(item)
+    navigations.openSonglistDetail(item)
   }, [])
 
   const handleBack = useCallback(() => {

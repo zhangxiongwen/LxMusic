@@ -16,8 +16,8 @@ const state: InitState = {
   fontSize: global.lx.fontSize,
   statusbarHeight: 0,
   componentIds: [],
-  navActiveId: 'nav_love',
-  lastNavActiveId: 'nav_love',
+  navActiveId: 'nav_recommend',
+  lastNavActiveId: 'nav_recommend',
   sourceNames: initData as InitState['sourceNames'],
   bgPic: null,
 }

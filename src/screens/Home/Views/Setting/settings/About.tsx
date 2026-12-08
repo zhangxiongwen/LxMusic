@@ -60,10 +60,10 @@ export default memo(() => {
           本软件基于以下上游项目构建，在此致以诚挚的感谢：
         </Text>
         <TouchableOpacity onPress={openUpstreamIos}>
-          <Text style={textLinkStyle}>Q-1515/lx-music-mobile (ios-adaptation)</Text>
+          <Text style={textLinkStyle}>https://github.com/Q-1515/lx-music-mobile/tree/ios-adaptation</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={openUpstreamDebug}>
-          <Text style={textLinkStyle}>WalnutBai/lx-lxwalnut-music-mobile (main-debug)</Text>
+          <Text style={textLinkStyle}>https://github.com/WalnutBai/lx-lxwalnut-music-mobile/tree/main-debug</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={openPrevious}>
           <Text style={textLinkStyle}>https://github.com/1970905901/LX-Y-Music-IOS</Text>

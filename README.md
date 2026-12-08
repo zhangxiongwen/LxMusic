@@ -30,8 +30,8 @@
 
 本软件基于以下上游项目构建，在此致以诚挚的感谢：
 
-- [Q-1515/lx-music-mobile (ios-adaptation)](https://github.com/Q-1515/lx-music-mobile/tree/ios-adaptation)
-- [WalnutBai/lx-lxwalnut-music-mobile (main-debug)](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/tree/main-debug)
+- [https://github.com/Q-1515/lx-music-mobile/tree/ios-adaptation](https://github.com/Q-1515/lx-music-mobile/tree/ios-adaptation)
+- [https://github.com/WalnutBai/lx-lxwalnut-music-mobile/tree/main-debug](https://github.com/WalnutBai/lx-lxwalnut-music-mobile/tree/main-debug)
 - [https://github.com/1970905901/LX-Y-Music-IOS](https://github.com/1970905901/LX-Y-Music-IOS)
 
 ### 赞赏支持

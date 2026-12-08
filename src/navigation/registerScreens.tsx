@@ -17,6 +17,7 @@ import {
   HOME_SCREEN,
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
+  SONGLIST_NAV_SEARCH,
   COMMENT_SCREEN,
   PACT_MODAL,
   ARTIST_DETAIL_SCREEN,
@@ -33,6 +34,7 @@ import SyncModeModal from './components/SyncModeModal'
 import AnnouncementModal from './components/AnnouncementModal'
 import DownloadManager from "@/screens/DownloadManager";
 import ToastOverlay from './components/Toast'
+import SonglistNavSearch from '@/screens/SonglistDetail/NavSearch'
 function WrappedComponent(Component: any) {
   return function inject(props: Record<string, any>) {
     const EnhancedComponent = () => (
@@ -49,6 +51,7 @@ export default () => {
   Navigation.registerComponent(HOME_SCREEN, () => WrappedComponent(Home))
   Navigation.registerComponent(PLAY_DETAIL_SCREEN, () => WrappedComponent(PlayDetail))
   Navigation.registerComponent(SONGLIST_DETAIL_SCREEN, () => WrappedComponent(SonglistDetail))
+  Navigation.registerComponent(SONGLIST_NAV_SEARCH, () => WrappedComponent(SonglistNavSearch))
   Navigation.registerComponent(COMMENT_SCREEN, () => WrappedComponent(Comment))
   Navigation.registerComponent(PACT_MODAL, () => WrappedComponent(PactModal))
   Navigation.registerComponent(ARTIST_DETAIL_SCREEN, () => WrappedComponent(ArtistDetail))

@@ -19,6 +19,7 @@ export interface MusicListProps {
   playingId: string | null
   searchText: string
   isFuzzySearch: boolean
+  ListHeaderComponent?: OnlineListProps['ListHeaderComponent']
 }
 
 export interface MusicListType {
@@ -27,7 +28,7 @@ export interface MusicListType {
   addSongToList: (rawSong: any) => void
 }
 
-export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreator, playingId, searchText, isFuzzySearch }, ref) => {
+export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreator, playingId, searchText, isFuzzySearch, ListHeaderComponent }, ref) => {
   const listRef = useRef<OnlineListType>(null)
   const isUnmountedRef = useRef(false)
   const info = useListInfo()
@@ -309,6 +310,7 @@ export default forwardRef<MusicListType, MusicListProps>(({componentId, isCreato
                 listId={`${info.source}__${info.id}`}
                 isCreator={finalIsCreator}
                 playingId={playingId}
+                ListHeaderComponent={ListHeaderComponent}
     />
   )
 })

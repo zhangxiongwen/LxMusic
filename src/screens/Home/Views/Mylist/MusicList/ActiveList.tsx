@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useState, type ReactNode } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 
 import { Icon } from '@/components/common/Icon'
@@ -22,13 +22,14 @@ export interface ActiveListProps {
   onBack?: () => void
   locked?: boolean
   lockedListId?: string
+  leading?: ReactNode
 }
 export interface ActiveListType {
   setVisibleBar: (visible: boolean) => void
 }
 
 export default forwardRef<ActiveListType, ActiveListProps>(
-  ({ onShowSearchBar, onScrollToTop, showCover, onToggleView, onBack, locked, lockedListId }, ref) => {
+  ({ onShowSearchBar, onScrollToTop, showCover, onToggleView, onBack, locked, lockedListId, leading }, ref) => {
     const theme = useTheme()
     const activeListId = useActiveListId()
     const currentListId = lockedListId || activeListId
@@ -75,18 +76,24 @@ export default forwardRef<ActiveListType, ActiveListProps>(
           borderBottomColor: theme['c-border-background'],
         }}
       >
-        {locked ? <View style={styles.lockedSpace} /> : (
-          <Icon
-            style={styles.currentListIcon}
-            color={theme['c-button-font']}
-            name={onBack ? 'chevron-left' : 'chevron-right'}
-            size={onBack ? 18 : 12}
-          />
+        {leading ? (
+          <View style={styles.leading}>{leading}</View>
+        ) : (
+          <>
+            {locked ? <View style={styles.lockedSpace} /> : (
+              <Icon
+                style={styles.currentListIcon}
+                color={theme['c-button-font']}
+                name={onBack ? 'chevron-left' : 'chevron-right'}
+                size={onBack ? 18 : 12}
+              />
+            )}
+            {fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null}
+            <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>
+              {onBack ? '返回' : currentListName}
+            </Text>
+          </>
         )}
-        {fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null}
-        <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>
-          {onBack ? '返回' : currentListName}
-        </Text>
         <TouchableOpacity style={styles.currentListBtns} onPress={onToggleView}>
           <Icon color={theme['c-button-font']} name={showCover ? 'menu' : 'album'} />
         </TouchableOpacity>
@@ -109,6 +116,12 @@ const styles = createStyle({
   },
   lockedSpace: {
     width: 15,
+  },
+  leading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: '100%',
   },
   currentListIcon: {
     paddingLeft: 15,

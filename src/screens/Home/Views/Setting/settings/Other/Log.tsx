@@ -27,7 +27,6 @@ export default memo(() => {
   const [isEnableLog, setIsEnableLog] = useState(settingState.setting['common.isEnableLog'])
   const [isEnableSyncErrorLog, setIsEnableSyncErrorLog] = useState(settingState.setting['common.isEnableSyncLog'])
   const [isEnableUserApiLog, setIsEnableUserApiLog] = useState(settingState.setting['common.isEnableUserApiLog'])
-  const [isEnableWebDAVLog, setIsEnableWebDAVLog] = useState(settingState.setting['common.isEnableWebDAVLog'])
   const [isEnableSearchLog, setIsEnableSearchLog] = useState(settingState.setting['common.isEnableSearchLog'])
   const [isEnablePlayerLog, setIsEnablePlayerLog] = useState(settingState.setting['common.isEnablePlayerLog'])
   const [maxLogLines, setMaxLogLines] = useState(DEFAULT_MAX_LOG_LINES)
@@ -113,11 +112,6 @@ export default memo(() => {
     updateSetting({ 'common.isEnableUserApiLog': enable })
   }
 
-  const handleSetEnableWebDAVLog = (enable: boolean) => {
-    setIsEnableWebDAVLog(enable)
-    updateSetting({ 'common.isEnableWebDAVLog': enable })
-  }
-
   const handleSetEnableSearchLog = (enable: boolean) => {
     setIsEnableSearchLog(enable)
     updateSetting({ 'common.isEnableSearchLog': enable })
@@ -156,12 +150,6 @@ export default memo(() => {
             check={isEnableUserApiLog}
             label={t('setting_other_log_user_api_log')}
             onChange={handleSetEnableUserApiLog}
-            disabled={!isEnableLog}
-          />
-          <CheckBoxItem
-            check={isEnableWebDAVLog}
-            label={t('setting_other_log_webdav_log')}
-            onChange={handleSetEnableWebDAVLog}
             disabled={!isEnableLog}
           />
           <CheckBoxItem

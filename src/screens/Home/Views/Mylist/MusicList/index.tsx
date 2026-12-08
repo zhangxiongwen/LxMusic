@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, type ReactNode } from 'react'
 
 import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
@@ -45,9 +45,11 @@ import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/Simi
 export interface MusicListProps {
   onBack?: () => void
   listId?: string
+  leading?: ReactNode
+  hideHeader?: boolean
 }
 
-export default ({ onBack, listId }: MusicListProps) => {
+export default ({ onBack, listId, leading, hideHeader }: MusicListProps) => {
   const activeListRef = useRef<ActiveListType>(null)
   const listMusicSearchRef = useRef<ListMusicSearchType>(null)
   const listRef = useRef<ListType>(null)
@@ -246,16 +248,19 @@ export default ({ onBack, listId }: MusicListProps) => {
   return (
     <View style={styles.container}>
       <View style={{ zIndex: 2 }}>
-        <ActiveList
-          ref={activeListRef}
-          onShowSearchBar={handleShowSearch}
-          onScrollToTop={hancelScrollToTop}
-          showCover={showCover}
-          onToggleView={handleToggleView}
-          onBack={onBack}
-          locked={!!listId}
-          lockedListId={listId}
-        />
+        {hideHeader ? null : (
+          <ActiveList
+            ref={activeListRef}
+            onShowSearchBar={handleShowSearch}
+            onScrollToTop={hancelScrollToTop}
+            showCover={showCover}
+            onToggleView={handleToggleView}
+            onBack={onBack}
+            locked={!!listId}
+            lockedListId={listId}
+            leading={leading}
+          />
+        )}
         <MultipleModeBar
           ref={multipleModeBarRef}
           onSwitchMode={hancelSwitchSelectMode}

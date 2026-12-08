@@ -15,7 +15,7 @@ import SimilarSongsModal, { type SimilarSongsModalType } from '@/components/Simi
 import { updateSetting } from '@/core/common'
 import settingState from '@/store/setting/state'
 import { handleDislikeMusic, handleClearMusicCache } from '@/screens/Home/Views/Mylist/MusicList/listAction'
-import { handleLikeMusic, handleTxLikeMusic, handleKgLikeMusic, handleShowAlbumDetail, handleShowArtistDetail } from '@/components/OnlineList/listAction'
+import { handleShowAlbumDetail, handleShowArtistDetail } from '@/components/OnlineList/listAction'
 import { usePlayMusicInfo } from '@/store/player/hook'
 import { type Position } from '@/screens/Home/Views/Mylist/MusicList/ListMenu'
 import { getMvUrl as getWyMvUrl } from '@/utils/musicSdk/wy/mv.js'
@@ -80,16 +80,6 @@ export default memo(({ componentId }: { componentId: string }) => {
       isMove: false,
       listId: playerState.playMusicInfo.listId!,
     })
-  }, [])
-
-  const onLike = useCallback((info: SelectInfo) => {
-    if (info.musicInfo.source === 'wy') {
-      handleLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline)
-    } else if (info.musicInfo.source === 'tx') {
-      handleTxLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline)
-    } else if (info.musicInfo.source === 'kg') {
-      handleKgLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline)
-    }
   }, [])
 
   const onDownload = useCallback((info: SelectInfo) => {
@@ -195,7 +185,6 @@ export default memo(({ componentId }: { componentId: string }) => {
       <PlayDetailMenu
         ref={menuRef}
         onAdd={onAdd}
-        onLike={onLike}
         onDownload={onDownload}
         onArtistDetail={onArtistDetail}
         onAlbumDetail={onAlbumDetail}

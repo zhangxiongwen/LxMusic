@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
-import { View, BackHandler, TouchableOpacity, StyleSheet, TextInput as RNTextInput } from 'react-native'
+import { View, BackHandler, TouchableOpacity } from 'react-native'
 import MusicList, { type MusicListType } from './MusicList'
 import { type ListInfoItem } from '@/store/songlist/state'
 import { ListInfoContext } from './state'
@@ -16,8 +16,8 @@ import { setComponentId } from '@/core/common'
 import { usePushedNavBar } from '@/navigation/pushedPage'
 import commonState from '@/store/common/state'
 import { Icon } from '@/components/common/Icon'
-import { SvgIcon } from '@/components/common/SvgIcon'
-import Input from '@/components/common/Input'
+import { bindSonglistNavSearch } from './NavSearch'
+import { SONGLIST_NAV_SEARCH } from '@/navigation/screenNames'
 import { useIsWyPlaylistSubscribed, useWySubscribedPlaylists, useWyUid } from '@/store/user/hook'
 import wyApi from '@/utils/musicSdk/wy/user'
 import { addWySubscribedPlaylist, removeWySubscribedPlaylist } from '@/store/user/action'
@@ -27,11 +27,12 @@ import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 import listState from '@/store/list/state'
 import {usePlayerMusicInfo} from "@/store/player/hook.ts"
+import PlayerBar from '@/components/player/PlayerBar'
 import MusicInfoOnline = LX.Music.MusicInfoOnline
 
 const IMAGE_WIDTH = scaleSizeW(70)
 
-const ListHeader = ({ detailInfo, info, onBack, showSearchBar, searchText, isFuzzySearch, onToggleSearch, onSearchTextChanged, onToggleSearchMode }: { detailInfo: DetailInfo, info: ListInfoItem, onBack: () => void, showSearchBar: boolean, searchText: string, isFuzzySearch: boolean, onToggleSearch: () => void, onSearchTextChanged: (text: string) => void, onToggleSearchMode: () => void }) => {
+const ListHeader = ({ detailInfo, info }: { detailInfo: DetailInfo, info: ListInfoItem }) => {
   const theme = useTheme()
   const loggedInUserId = useWyUid()
   const isSubscribed = useIsWyPlaylistSubscribed(info.id)
@@ -69,7 +70,7 @@ const ListHeader = ({ detailInfo, info, onBack, showSearchBar, searchText, isFuz
   return (
     <>
       <View style={{ ...styles.listHeaderContainer, borderBottomColor: theme['c-border-background'] }}>
-        <View style={{ flexDirection: 'row', flexGrow: 0, flexShrink: 0, padding: 10 }}>
+        <View style={styles.headerRow}>
           <View style={{ ...styles.listItemImg, width: IMAGE_WIDTH, height: IMAGE_WIDTH }}>
             {info.isFavorites ? (
               <View style={styles.favoritesPlaceholder}>
@@ -89,48 +90,29 @@ const ListHeader = ({ detailInfo, info, onBack, showSearchBar, searchText, isFuz
             ) : null}
           </View>
           <View
-            style={{ flexDirection: 'column', flexGrow: 1, flexShrink: 1, paddingLeft: 5 }}
+            style={{ ...styles.headerInfo, height: IMAGE_WIDTH }}
             nativeID={NAV_SHEAR_NATIVE_IDS.songlistDetail_title}
           >
-            <Text size={14} numberOfLines={1}>
-              {detailInfo.name}
-            </Text>
-            <View style={styles.descContainer}>
-              <View style={{ flexGrow: 1, flexShrink: 1 }}>
-                <Text size={13} color={theme['c-font-label']} numberOfLines={4}>
+            <View style={styles.titleBlock}>
+              <View style={styles.titleRow}>
+                <Text style={styles.titleText} size={14} numberOfLines={1}>
+                  {detailInfo.name}
+                </Text>
+                {showSubscribeButton && (
+                  <TouchableOpacity style={styles.subscribeButton} onPress={toggleSubscribe}>
+                    <Icon name={isSubscribed ? 'love-filled' : 'love'} color={isSubscribed ? theme['c-liked'] : theme['c-font-label']} size={18} />
+                  </TouchableOpacity>
+                )}
+              </View>
+              {detailInfo.desc ? (
+                <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
                   {detailInfo.desc}
                 </Text>
-              </View>
-              {showSubscribeButton && (
-                <TouchableOpacity style={styles.subscribeButton} onPress={toggleSubscribe}>
-                  <Icon name={isSubscribed ? 'love-filled' : 'love'} color={isSubscribed ? theme['c-liked'] : theme['c-font-label']} size={20} />
-                </TouchableOpacity>
-              )}
+              ) : null}
             </View>
+            <ActionBar />
           </View>
-          <TouchableOpacity style={styles.searchIcon} onPress={onToggleSearch}>
-            <Icon name="search-2" size={20} color={theme['c-font-label']} />
-          </TouchableOpacity>
         </View>
-        {showSearchBar && (
-          <View style={styles.searchBarContainer}>
-            <Input
-              placeholder="搜索歌曲名称、歌手..."
-              value={searchText}
-              onChangeText={onSearchTextChanged}
-              autoFocus
-              style={{ ...styles.searchInput, backgroundColor: theme['c-primary-input-background'] }}
-            />
-            <TouchableOpacity style={styles.searchModeButton} onPress={onToggleSearchMode}>
-              {isFuzzySearch ? (
-                <Icon name="search-2" size={20} color={theme['c-font-label']} />
-              ) : (
-                <SvgIcon name="fuzzy-search" size={24} color={theme['c-font-label']} />
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
-        <ActionBar onBack={onBack} />
       </View>
     </>
   )
@@ -146,16 +128,15 @@ export default ({ info, onBack, initialScrollToInfo, componentId }: { info: List
     userId: info.userId,
     total: Number(info.total) || 0,
   })
-  const [showSearchBar, setShowSearchBar] = useState(false)
   const [searchText, setSearchText] = useState('')
-  const [isFuzzySearch, setIsFuzzySearch] = useState(true)
   const playlists = useWySubscribedPlaylists()
   const isInitialMount = useRef(true)
   const loggedInUserId = useWyUid()
   const playerMusicInfo = usePlayerMusicInfo()
   const initialScrollDoneRef = useRef(false)
 
-  usePushedNavBar(componentId, info.name || '歌单')
+  usePushedNavBar(componentId, info.name || '歌单', undefined, SONGLIST_NAV_SEARCH)
+  useEffect(() => bindSonglistNavSearch(setSearchText), [])
   useEffect(() => {
     if (componentId) setComponentId(COMPONENT_IDS.songlistDetail, componentId)
   }, [componentId])
@@ -252,30 +233,9 @@ export default ({ info, onBack, initialScrollToInfo, componentId }: { info: List
     }
   }, [detailInfo.total, initialScrollToInfo])
 
-  const handleToggleSearch = useCallback(() => {
-    setShowSearchBar(prev => {
-      if (prev) {
-        setSearchText('')
-        setIsFuzzySearch(true)
-      }
-      return !prev
-    })
-  }, [])
-
-  const handleSearchTextChanged = useCallback((text: string) => {
-    setSearchText(text)
-  }, [])
-
-  const handleToggleSearchMode = useCallback(() => {
-    setIsFuzzySearch(prev => {
-      toast(prev ? '精确搜索' : '模糊搜索')
-      return !prev
-    })
-  }, [])
-
   const ListHeaderComponent = useMemo(() => (
-    <ListHeader detailInfo={detailInfo} info={info} onBack={handleBack as () => void} showSearchBar={showSearchBar} searchText={searchText} isFuzzySearch={isFuzzySearch} onToggleSearch={handleToggleSearch} onSearchTextChanged={handleSearchTextChanged} onToggleSearchMode={handleToggleSearchMode} />
-  ), [detailInfo, info, handleBack, showSearchBar, searchText, isFuzzySearch, handleToggleSearch, handleSearchTextChanged, handleToggleSearchMode])
+    <ListHeader detailInfo={detailInfo} info={info} />
+  ), [detailInfo, info])
 
   const handleListUpdate = useCallback((newList: LX.Music.MusicInfoOnline[]) => {
     setDetailInfo(prev => ({
@@ -287,9 +247,9 @@ export default ({ info, onBack, initialScrollToInfo, componentId }: { info: List
   return (
     <View style={{ flex: 1 }}>
       <ListInfoContext.Provider value={info}>
-        {ListHeaderComponent}
-        <MusicList ref={musicListRef} playingId={playerMusicInfo.id} componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id} isCreator={true} searchText={searchText} isFuzzySearch={isFuzzySearch} onListUpdate={handleListUpdate} />
+        <MusicList ref={musicListRef} playingId={playerMusicInfo.id} componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id} isCreator={true} searchText={searchText} isFuzzySearch ListHeaderComponent={ListHeaderComponent} onListUpdate={handleListUpdate} />
       </ListInfoContext.Provider>
+      <PlayerBar />
     </View>
   )
 }
@@ -318,38 +278,32 @@ const styles = createStyle({
     borderBottomLeftRadius: 4,
     borderBottomRightRadius: 4,
   },
-  descContainer: {
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingLeft: 10,
+    paddingRight: 10,
+  },
+  headerInfo: {
     flexGrow: 1,
     flexShrink: 1,
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    marginLeft: 8,
   },
-  searchIcon: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 10,
-    padding: 5,
+  titleBlock: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
-  searchBarContainer: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 5,
-    paddingVertical: 5,
-    paddingLeft: 10,
   },
-  searchInput: {
-    flex: 1,
-    height: 32,
-    borderWidth: 0,
-    borderRadius: 4,
-    paddingHorizontal: 10,
-    fontSize: 14,
-    justifyContent: 'center',
-  },
-  searchModeButton: {
-    width: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
+  titleText: {
+    flexGrow: 1,
+    flexShrink: 1,
   },
   subscribeButton: {
     paddingLeft: 10,

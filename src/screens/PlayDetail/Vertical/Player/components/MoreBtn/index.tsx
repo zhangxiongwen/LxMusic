@@ -9,7 +9,7 @@ import { type Position } from '@/screens/Home/Views/Mylist/MusicList/ListMenu'
 import PlayDetailMenu, { type PlayDetailMenuType, type SelectInfo } from '@/screens/PlayDetail/components/PlayDetailMenu'
 import playerState from '@/store/player/state'
 import { handleDislikeMusic, handleClearMusicCache } from '@/screens/Home/Views/Mylist/MusicList/listAction'
-import {handleLikeMusic, handleTxLikeMusic, handleKgLikeMusic, handleShowAlbumDetail, handleShowArtistDetail} from '@/components/OnlineList/listAction'
+import {handleShowAlbumDetail, handleShowArtistDetail} from '@/components/OnlineList/listAction'
 import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModal'
 import MusicDownloadModal, { type MusicDownloadModalType } from '@/screens/Home/Views/Mylist/MusicList/MusicDownloadModal'
 import settingState from '@/store/setting/state'
@@ -145,16 +145,6 @@ export default memo(({ componentId }: { componentId: string }) => {
     }
   }, []);
 
-  const onLike = (info: SelectInfo) => {
-    if (info.musicInfo.source === 'wy') {
-      handleLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline);
-    } else if (info.musicInfo.source === 'tx') {
-      handleTxLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline);
-    } else if (info.musicInfo.source === 'kg') {
-      handleKgLikeMusic(info.musicInfo as LX.Music.MusicInfoOnline);
-    }
-  };
-
   const onClearCache = (info: SelectInfo) => {
     void handleClearMusicCache(info.musicInfo);
   };
@@ -171,7 +161,6 @@ export default memo(({ componentId }: { componentId: string }) => {
       <PlayDetailMenu
         ref={menuRef}
         onAdd={onAdd}
-        onLike={onLike}
         onDownload={onDownload}
         onArtistDetail={onArtistDetail}
         onAlbumDetail={onAlbumDetail}

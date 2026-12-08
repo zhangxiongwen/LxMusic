@@ -17,14 +17,11 @@ import Backup from '@/screens/Home/Views/Setting/settings/Backup'
 import Other from '@/screens/Home/Views/Setting/settings/Other'
 import About from '@/screens/Home/Views/Setting/settings/About'
 import ThemeScreen from '@/screens/Home/Views/Setting/settings/ThemeScreen'
-import PlatformScreen from '@/screens/Home/Views/Setting/settings/PlatformScreen'
 
 const Screen = ({ id }: { id: SettingScreenIds }) => {
   switch (id) {
     case 'theme':
       return <ThemeScreen />
-    case 'platform':
-      return <PlatformScreen />
     case 'player':
       return <Player />
     case 'search':

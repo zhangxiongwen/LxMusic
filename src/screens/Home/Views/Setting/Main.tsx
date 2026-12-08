@@ -9,12 +9,10 @@ import Backup from './settings/Backup'
 import Other from './settings/Other'
 import About from './settings/About'
 import ThemeScreen from './settings/ThemeScreen'
-import PlatformScreen from './settings/PlatformScreen'
 
 export const SETTING_SCREENS = [
   'basic',
   'theme',
-  'platform',
   'player',
   'search',
   'list',
@@ -47,8 +45,6 @@ const Main = forwardRef<MainType, {}>((props, ref) => {
     switch (id) {
       case 'theme':
         return <ThemeScreen />
-      case 'platform':
-        return <PlatformScreen />
       case 'player':
         return <Player />
       case 'search':

@@ -6,10 +6,7 @@ import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
 import { createStyle, toast, clipboardWriteText } from '@/utils/tools'
 import Text from '@/components/common/Text'
-import { Icon } from '@/components/common/Icon'
-import { handleLikeMusic, handleTxLikeMusic, handleKgLikeMusic, handleShowArtistDetail } from '@/components/OnlineList/listAction'
-import playerState from '@/store/player/state'
-import { useIsWyLiked, useIsTxLiked, useIsKgLiked } from '@/store/user/hook'
+import { handleShowArtistDetail } from '@/components/OnlineList/listAction'
 import { useWindowSize } from '@/utils/hooks'
 import SourceQualityBadge from '../../components/SourceQualityBadge'
 
@@ -39,43 +36,11 @@ export default memo(() => {
     }
   }
 
-  const handleLikePress = useCallback(() => {
-    const info = playerState.playMusicInfo.musicInfo
-    if (!info) return
-    const musicInfo = 'progress' in info ? info.metadata.musicInfo : info
-    if (musicInfo.source === 'wy') {
-      handleLikeMusic(musicInfo as LX.Music.MusicInfoOnline)
-    } else if (musicInfo.source === 'tx') {
-      handleTxLikeMusic(musicInfo as LX.Music.MusicInfoOnline)
-    } else if (musicInfo.source === 'kg') {
-      handleKgLikeMusic(musicInfo as LX.Music.MusicInfoOnline)
-    }
-  }, [])
-
   const songName = musicInfo?.name || ''
   const artistText = musicInfo?.singer || ''
   const albumName = musicInfo?.meta?.albumName || musicInfo?.albumName || ''
 
   const artists = musicInfo?.artists || []
-
-  const wySongId = (musicInfo?.source === 'wy' && musicInfo.meta?.songId) || ''
-  const isWyLiked = useIsWyLiked(wySongId)
-
-  const txLikeKey = (() => {
-    if (musicInfo?.source !== 'tx') return ''
-    const rawSongMid = (musicInfo.meta as any)?.songmid || (musicInfo.meta as any)?.strMediaMid || musicInfo.id
-    const songMid = typeof rawSongMid === 'string' && rawSongMid.startsWith('tx_') ? rawSongMid.slice(3) : rawSongMid
-    const songId = (musicInfo.meta as any)?.id
-    const isNumericId = songId && /^\d+$/.test(String(songId))
-    return isNumericId ? String(songId) : songMid
-  })()
-  const isTxLiked = useIsTxLiked(txLikeKey)
-
-  const kgSongId = (musicInfo?.source === 'kg' && ((musicInfo.meta as any)?.hash || musicInfo.meta?.songId)) || ''
-  const isKgLiked = useIsKgLiked(kgSongId)
-
-  const isLiked = musicInfo?.source === 'wy' ? isWyLiked : musicInfo?.source === 'tx' ? isTxLiked : musicInfo?.source === 'kg' ? isKgLiked : false
-  const showLikeBtn = musicInfo?.source === 'wy' || musicInfo?.source === 'tx' || musicInfo?.source === 'kg'
 
   const handleSongNamePress = useCallback(() => {
     const songInfo = `${songName} - ${artistText}`
@@ -96,11 +61,6 @@ export default memo(() => {
             {songName}
           </Text>
         </TouchableOpacity>
-        {showLikeBtn && (
-          <TouchableOpacity onPress={handleLikePress} activeOpacity={0.6} style={styles.heartBtn}>
-            <Icon name={isLiked ? 'love-filled' : 'love'} color={isLiked ? '#ff4d4f' : theme['c-font']} size={28} />
-          </TouchableOpacity>
-        )}
       </View>
 
       <SourceQualityBadge />
@@ -154,9 +114,6 @@ const styles = createStyle({
   },
   songName: {
     flexShrink: 1,
-  },
-  heartBtn: {
-    paddingHorizontal: 5,
   },
   artistWrapper: {
     marginBottom: 4,

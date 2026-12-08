@@ -9,7 +9,7 @@ export const PUSHED_BACK_BUTTON_ID = 'pushedBack'
 
 const screenOrientation = (): ('landscape' | 'portrait')[] => ['portrait']
 
-export const pushedPageOptions = (title: string, isDark = themeState.theme.isDark, rightText?: { id: string, text: string }) => {
+export const pushedPageOptions = (title: string, isDark = themeState.theme.isDark, rightText?: { id: string, text: string }, titleComponent?: string) => {
   const titleColor = isDark ? '#FFFFFF' : '#111111'
   const backColor = isDark ? '#FFFFFF' : '#000000'
   const barColor = isDark ? '#1C1C1E' : '#F2F2F7'
@@ -18,10 +18,17 @@ export const pushedPageOptions = (title: string, isDark = themeState.theme.isDar
       visible: true,
       noBorder: false,
       drawBehind: false,
-      title: {
-        text: title,
-        color: titleColor,
-      },
+      title: titleComponent
+        ? {
+            component: {
+              name: titleComponent,
+              alignment: 'fill',
+            },
+          }
+        : {
+            text: title,
+            color: titleColor,
+          },
       backButton: {
         visible: false,
       },
@@ -62,13 +69,13 @@ export const pushedPageOptions = (title: string, isDark = themeState.theme.isDar
   }
 }
 
-export const usePushedNavBar = (componentId: string | undefined, title: string, right?: { id: string, text: string, onPress: () => void }) => {
+export const usePushedNavBar = (componentId: string | undefined, title: string, right?: { id: string, text: string, onPress: () => void }, titleComponent?: string) => {
   const theme = useTheme()
   const onRightPress = useRef(right?.onPress)
   onRightPress.current = right?.onPress
   useEffect(() => {
     if (!componentId) return
-    Navigation.mergeOptions(componentId, pushedPageOptions(title, theme.isDark, right ? { id: right.id, text: right.text } : undefined))
+    Navigation.mergeOptions(componentId, pushedPageOptions(title, theme.isDark, right ? { id: right.id, text: right.text } : undefined, titleComponent))
     const subscription = Navigation.events().registerNavigationButtonPressedListener((event) => {
       if (event.componentId !== componentId) return
       if (event.buttonId === PUSHED_BACK_BUTTON_ID) void pop(componentId)
@@ -77,5 +84,5 @@ export const usePushedNavBar = (componentId: string | undefined, title: string, 
     return () => {
       subscription.remove()
     }
-  }, [componentId, title, theme.isDark, right?.id, right?.text])
+  }, [componentId, title, theme.isDark, right?.id, right?.text, titleComponent])
 }

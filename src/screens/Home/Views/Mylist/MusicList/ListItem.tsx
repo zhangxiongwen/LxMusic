@@ -12,8 +12,6 @@ import Badge, { type BadgeType } from '@/components/common/Badge'
 import Image from '@/components/common/Image'
 import PlayingIcon from '@/components/common/PlayingIcon'
 import { useI18n } from '@/lang'
-import { useIsWyLiked, useIsTxLiked, useIsKgLiked } from '@/store/user/hook'
-import { handleLikeMusic, handleTxLikeMusic, handleKgLikeMusic } from '@/components/OnlineList/listAction'
 import { fetchQsCover, getCachedQsCover } from '@/core/music/qsCover'
 
 export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
@@ -131,27 +129,6 @@ export default memo(
     const isSupported = useAssertApiSupport(item.source)
     const moreButtonRef = useRef<TouchableOpacity>(null)
 
-    const isWyLiked = useIsWyLiked(meta.songId)
-    const txSongId = meta.id
-    const isNumericId = txSongId && /^\d+$/.test(String(txSongId))
-    const txSongMid = isNumericId 
-      ? String(txSongId) 
-      : (item.meta as any).songmid || (item.meta as any).strMediaMid || (typeof item.id === 'string' && item.id.startsWith('tx_') ? item.id.slice(3) : item.id)
-    const isTxLiked = useIsTxLiked(txSongMid)
-    const isKgLiked = useIsKgLiked(meta.hash || meta.songId)
-    const showLikeButton = item.source === 'wy' || item.source === 'tx' || item.source === 'kg'
-    const isLiked = item.source === 'wy' ? isWyLiked : item.source === 'tx' ? isTxLiked : item.source === 'kg' ? isKgLiked : false
-
-    const handleLike = () => {
-      if (item.source === 'wy') {
-        handleLikeMusic(item as LX.Music.MusicInfoOnline)
-      } else if (item.source === 'tx') {
-        handleTxLikeMusic(item as LX.Music.MusicInfoOnline)
-      } else if (item.source === 'kg') {
-        handleKgLikeMusic(item as LX.Music.MusicInfoOnline)
-      }
-    }
-
     const tagInfo = useQualityTag(item)
 
     const handleShowMenu = () => {
@@ -233,11 +210,6 @@ export default memo(
             </Text>
           ) : null}
         </TouchableOpacity>
-        {showLikeButton ? (
-          <TouchableOpacity onPress={handleLike} style={styles.likeButton}>
-            <Icon name={isLiked ? "love-filled" : "love"} size={16} color={isLiked ? theme['c-liked'] : theme['c-350']} />
-          </TouchableOpacity>
-        ) : null}
         <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
           <Icon name="dots-vertical" style={{ color: theme['c-350'] }} size={12} />
         </TouchableOpacity>
@@ -339,11 +311,5 @@ const styles = createStyle({
     // paddingBottom: 10,
     // backgroundColor: 'rgba(0,0,0,0.2)',
     justifyContent: 'center',
-  },
-  likeButton: {
-    height: '80%',
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 })

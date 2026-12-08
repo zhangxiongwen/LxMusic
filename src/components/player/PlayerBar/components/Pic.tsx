@@ -22,18 +22,20 @@ const styles = StyleSheet.create({
 })
 
 const TURN_MS = 16000
+const spin = new Animated.Value(0)
+let coverSpinning = false
+let coverSongId = ''
+let resettingCover = false
+let wantCoverSpin = false
+let spinToken = 0
 
-export default ({ isHome }: { isHome: boolean }) => {
-  const musicInfo = usePlayerMusicInfo()
-  const isPlay = useIsPlay()
-  const longPressedRef = useRef(false)
-  const spin = useRef(new Animated.Value(0)).current
-
-  useEffect(() => {
-    if (!isPlay) return
-    let stopped = false
+const setCoverSpinning = (next: boolean) => {
+  if (next) {
+    if (resettingCover || coverSpinning) return
+    coverSpinning = true
+    const token = spinToken
     const turn = () => {
-      if (stopped) return
+      if (!coverSpinning || token !== spinToken) return
       const current = ((spin as unknown as { _value: number })._value ?? 0) % 360
       spin.setValue(current)
       Animated.timing(spin, {
@@ -42,15 +44,41 @@ export default ({ isHome }: { isHome: boolean }) => {
         easing: Easing.linear,
         useNativeDriver: true,
       }).start(({ finished }) => {
-        if (finished && !stopped) turn()
+        if (finished && coverSpinning && token === spinToken) turn()
       })
     }
     turn()
-    return () => {
-      stopped = true
-      spin.stopAnimation()
-    }
-  }, [isPlay, spin])
+    return
+  }
+  if (!coverSpinning) return
+  coverSpinning = false
+  spin.stopAnimation()
+}
+
+const resetCoverSpin = (songId: string) => {
+  if (!songId || songId === coverSongId) return
+  coverSongId = songId
+  const token = ++spinToken
+  coverSpinning = false
+  resettingCover = true
+  spin.stopAnimation(() => {
+    if (token !== spinToken) return
+    spin.setValue(0)
+    resettingCover = false
+    setCoverSpinning(wantCoverSpin)
+  })
+}
+
+export default ({ isHome }: { isHome: boolean }) => {
+  const musicInfo = usePlayerMusicInfo()
+  const isPlay = useIsPlay()
+  const longPressedRef = useRef(false)
+
+  useEffect(() => {
+    wantCoverSpin = isPlay
+    if (musicInfo.id) resetCoverSpin(musicInfo.id)
+    if (!resettingCover) setCoverSpinning(isPlay)
+  }, [isPlay, musicInfo.id])
 
   const rotate = spin.interpolate({
     inputRange: [0, 360],

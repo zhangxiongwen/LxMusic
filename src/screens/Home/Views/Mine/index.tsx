@@ -8,6 +8,7 @@ import { LIST_IDS } from '@/config/constant'
 import { setActiveList } from '@/core/list'
 import MusicList from '../Mylist/MusicList'
 import PlayHistory from '../PlayHistory'
+import Collected from './Collected'
 
 const TABS = [
   { key: 'love', label: '我的收藏', listId: LIST_IDS.LOVE },
@@ -49,7 +50,7 @@ export default () => {
       </View>
       <PagerView ref={pagerRef} style={styles.pager} initialPage={0} onPageSelected={onPageSelected}>
         <View key="love" style={styles.page}>
-          <MusicList listId={LIST_IDS.LOVE} />
+          <Collected />
         </View>
         <View key="default" style={styles.page}>
           <MusicList listId={LIST_IDS.DEFAULT} />

@@ -53,8 +53,8 @@ export const handlePlay = async (
 
 export const handleCollect = async (id: string, source: Source, name: string) => {
   const listId = getListId(id, source)
-
-  const targetList = listState.userList.find((l) => l.sourceListId == listId)
+  const localId = `${source}_${toMD5(listId)}`
+  const targetList = listState.userList.find((l) => l.id === localId || (l.source === source && (l.sourceListId === id || l.sourceListId === listId)))
   if (targetList) {
     const confirm = await confirmDialog({
       message: global.i18n.t('duplicate_list_tip', { name: targetList.name }),
@@ -62,17 +62,31 @@ export const handleCollect = async (id: string, source: Source, name: string) =>
       confirmButtonText: global.i18n.t('confirm_button_text'),
     })
     if (!confirm) return
-    void syncSourceList(targetList)
+    try {
+      await syncSourceList(targetList)
+      toast('歌单已更新')
+    } catch (err: any) {
+      toast(err?.message || '更新失败')
+    }
     return
   }
 
-  const list = await getListDetailAll(source, id)
-  await createList({
-    name,
-    id: `${source}_${toMD5(listId)}`,
-    list,
-    source,
-    sourceListId: id,
-  })
-  toast(global.i18n.t('collect_success'))
+  toast('正在收藏歌单…')
+  try {
+    const list = await getListDetailAll(source, id)
+    if (!list.length) {
+      toast('歌单是空的，收藏失败')
+      return
+    }
+    await createList({
+      name,
+      id: localId,
+      list,
+      source,
+      sourceListId: id,
+    })
+    toast(global.i18n.t('collect_success'))
+  } catch (err: any) {
+    toast(err?.message || '收藏失败')
+  }
 }

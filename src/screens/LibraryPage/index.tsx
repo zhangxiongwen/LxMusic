@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { View } from 'react-native'
 import PageContent from '@/components/PageContent'
 import { setComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
@@ -19,6 +20,8 @@ import KgDailyRec from '@/screens/Home/Views/KgDailyRec'
 import Leaderboard from '@/screens/Home/Views/Leaderboard'
 import { noteLibraryPage } from './state'
 import { navigations } from '@/navigation'
+import MusicList from '@/screens/Home/Views/Mylist/MusicList'
+import PlayerBar from '@/components/player/PlayerBar'
 
 export type LibraryPageId =
   | 'nav_setting'
@@ -35,8 +38,20 @@ export type LibraryPageId =
   | 'nav_tx_daily_rec'
   | 'nav_kg_daily_rec'
   | 'nav_top'
+  | 'user_list'
 
-const Body = ({ pageId }: { pageId: LibraryPageId }) => {
+const PLAYER_PAGES = new Set<LibraryPageId>([
+  'user_list',
+  'lists',
+  'nav_play_history',
+  'nav_local_download',
+  'nav_daily_rec',
+  'nav_tx_daily_rec',
+  'nav_kg_daily_rec',
+  'nav_top',
+])
+
+const Body = ({ pageId, listId }: { pageId: LibraryPageId, listId?: string }) => {
   switch (pageId) {
     case 'nav_setting':
       return <SettingList />
@@ -66,10 +81,12 @@ const Body = ({ pageId }: { pageId: LibraryPageId }) => {
       return <KgDailyRec />
     case 'nav_top':
       return <Leaderboard />
+    case 'user_list':
+      return listId ? <MusicList listId={listId} hideHeader /> : null
   }
 }
 
-export default ({ componentId, pageId, title }: { componentId: string, pageId: LibraryPageId, title: string }) => {
+export default ({ componentId, pageId, title, listId }: { componentId: string, pageId: LibraryPageId, title: string, listId?: string }) => {
   usePushedNavBar(
     componentId,
     title,
@@ -88,7 +105,10 @@ export default ({ componentId, pageId, title }: { componentId: string, pageId: L
 
   return (
     <PageContent>
-      <Body pageId={pageId} />
+      <View style={{ flex: 1 }}>
+        <Body pageId={pageId} listId={listId} />
+      </View>
+      {PLAYER_PAGES.has(pageId) ? <PlayerBar /> : null}
     </PageContent>
   )
 }

@@ -6,6 +6,7 @@ import {
   SETTING_DETAIL_SCREEN,
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
+  SONGLIST_NAV_SEARCH,
   SIMILAR_SONGS_SCREEN,
   COMMENT_SCREEN, ARTIST_DETAIL_SCREEN, ALBUM_DETAIL_SCREEN, DOWNLOAD_MANAGER_SCREEN,
   LIBRARY_SCREEN,
@@ -22,6 +23,7 @@ import { COMPONENT_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { type ListInfoItem } from '@/store/songlist/state'
+import { resetSonglistNavSearch } from '@/screens/SonglistDetail/NavSearch'
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
@@ -238,6 +240,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
 
 export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem, initialScrollToInfo: LX.Music.MusicInfoOnline | null = null) {
   if (!startPush(COMPONENT_IDS.songlistDetail)) return
+  resetSonglistNavSearch()
 
   requestAnimationFrame(() => {
     void guardPush(Navigation.push(componentId, {
@@ -247,7 +250,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
           info,
           initialScrollToInfo,
         },
-        options: pushedPageOptions(info.name || '歌单'),
+        options: pushedPageOptions(info.name || '歌单', themeState.theme.isDark, undefined, SONGLIST_NAV_SEARCH),
       },
     }),
       COMPONENT_IDS.songlistDetail)
@@ -763,6 +766,22 @@ export function openSonglistDetail(info: ListInfoItem, initialScrollToInfo: LX.M
   const componentId = commonState.componentIds[commonState.componentIds.length - 1]?.id
   if (!componentId) return
   pushSonglistDetailScreen(componentId, info, initialScrollToInfo)
+}
+
+export function pushUserListScreen(componentId: string, listId: string, title: string) {
+  if (!startPush(COMPONENT_IDS.libraryPage)) return
+  void guardPush(Navigation.push(componentId, {
+    component: {
+      name: LIBRARY_SCREEN,
+      passProps: {
+        pageId: 'user_list',
+        title,
+        listId,
+      },
+      options: pushedPageOptions(title),
+    },
+  }),
+    COMPONENT_IDS.libraryPage)
 }
 
 export function pushLibraryScreen(componentId: string, pageId: string, title: string) {

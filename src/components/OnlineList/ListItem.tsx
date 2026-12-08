@@ -11,9 +11,7 @@ import { LIST_ITEM_HEIGHT } from '@/config/constant'
 import { createStyle, type RowInfo } from '@/utils/tools'
 import Image from '@/components/common/Image'
 import PlayingIcon from '@/components/common/PlayingIcon'
-import { useIsWyLiked, useIsTxLiked, useIsKgLiked } from '@/store/user/hook'
 import { fetchQsCover, getCachedQsCover } from '@/core/music/qsCover'
-import { handleLikeMusic, handleTxLikeMusic, handleKgLikeMusic } from './listAction'
 
 // 汽水(qs) 源自身通常不返回可用封面（meta.picUrl 为空）。
 // 这里在列表项里按需用跨平台匹配（企鹅→网易→酷狗→酷我→咪咕）补全，
@@ -131,14 +129,6 @@ export default memo(
     const isPlaying = playingId === item.id;
     const isSelected = selectedList.includes(item)
     const coverUrl = useQsCover(item)
-    const isWyLiked = useIsWyLiked(item.meta.songId)
-    const txSongId = (item.meta as any).id
-    const isNumericId = txSongId && /^\d+$/.test(String(txSongId))
-    const txSongMid = isNumericId 
-      ? String(txSongId) 
-      : (item.meta as any).songmid || (item.meta as any).strMediaMid || (typeof item.id === 'string' && item.id.startsWith('tx_') ? item.id.slice(3) : item.id)
-    const isTxLiked = useIsTxLiked(txSongMid)
-    const isKgLiked = useIsKgLiked((item.meta as any).hash || item.meta.songId)
 
     const moreButtonRef = useRef<TouchableOpacity>(null)
     const handleShowMenu = () => {
@@ -151,19 +141,6 @@ export default memo(
             h: Math.ceil(height),
           })
         })
-      }
-    }
-
-    const showLikeButton = item.source === 'wy' || item.source === 'tx' || item.source === 'kg'
-    const isLiked = item.source === 'wy' ? isWyLiked : item.source === 'tx' ? isTxLiked : item.source === 'kg' ? isKgLiked : false
-
-    const handleLike = () => {
-      if (item.source === 'wy') {
-        handleLikeMusic(item)
-      } else if (item.source === 'tx') {
-        handleTxLikeMusic(item)
-      } else if (item.source === 'kg') {
-        handleKgLikeMusic(item)
       }
     }
 
@@ -225,12 +202,6 @@ export default memo(
             </Text>
           ) : null}
         </TouchableOpacity>
-
-        {showLikeButton ? (
-          <TouchableOpacity onPress={handleLike} style={styles.likeButton}>
-            <Icon name={isLiked ? "love-filled" : "love"} size={16} color={isLiked ? theme['c-liked'] : theme['c-350']} />
-          </TouchableOpacity>
-        ) : null}
 
         {hideMenu ? null : (
           <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
@@ -321,12 +292,6 @@ const styles = createStyle({
     flexShrink: 0,
     flexBasis: 'auto',
     justifyContent: 'center',
-  },
-  likeButton: {
-    height: '80%',
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   moreButton: {
     height: '80%',

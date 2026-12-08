@@ -12,12 +12,15 @@ import { navigations } from '@/navigation'
 import { PLAY_DETAIL_SCREEN } from '@/navigation/screenNames'
 import commonState from '@/store/common/state'
 import { usePlayerMusicInfo } from '@/store/player/hook'
+import { useStatusbarHeight } from '@/store/common/hook'
 import PlayerPlaylist, { PlayerPlaylistType } from '@/components/player/PlayerPlaylist.tsx'
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 
 export default memo(({ componentId, isHome = false }: { componentId?: string, isHome?: boolean }) => {
   const { keyboardShown } = useKeyboard()
+  const statusBarHeight = useStatusbarHeight()
+  const bottomInset = isHome || (statusBarHeight > 0 && statusBarHeight <= 20) ? 0 : 34
   const theme = useTheme()
   const musicInfo = usePlayerMusicInfo()
   const longPressedRef = useRef(false)
@@ -107,7 +110,7 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
   const playerComponent = useMemo(
     () => {
       return (
-        <View style={styles.wrapper}>
+        <View style={[styles.wrapper, { paddingBottom: bottomInset }]}>
           <View
             style={[
               styles.container,
@@ -129,7 +132,7 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
         </View>
       )
     },
-    [theme, isHome, handleShowPlaylist, panResponder.panHandlers, drawerLayoutPosition],
+    [theme, isHome, bottomInset, handleShowPlaylist, panResponder.panHandlers, drawerLayoutPosition],
   )
 
   return (

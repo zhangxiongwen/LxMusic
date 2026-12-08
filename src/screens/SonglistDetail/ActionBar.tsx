@@ -10,7 +10,7 @@ import songlistState from '@/store/songlist/state'
 import { useI18n } from '@/lang'
 import { useListInfo } from './state'
 
-export default memo(({ onBack }: { onBack: () => void }) => {
+export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
   const info = useListInfo()
@@ -30,18 +30,11 @@ export default memo(({ onBack }: { onBack: () => void }) => {
 
   return (
     <View style={styles.container}>
-      <Button onPress={handleCollection} style={styles.controlBtn}>
-        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>
-          {t('collect_songlist')}
-        </Text>
+      <Button onPress={handleCollection} style={{ ...styles.btn, backgroundColor: theme['c-primary-font'] }}>
+        <Text size={13} color="#FFFFFF" numberOfLines={1}>{t('collect_songlist')}</Text>
       </Button>
-      <Button onPress={handlePlayAll} style={styles.controlBtn}>
-        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>
-          {t('play_all')}
-        </Text>
-      </Button>
-      <Button onPress={onBack} style={styles.controlBtn}>
-        <Text style={{ ...styles.controlBtnText, color: theme['c-button-font'] }}>{t('back')}</Text>
+      <Button onPress={handlePlayAll} style={{ ...styles.btn, backgroundColor: theme['c-primary-font'] }}>
+        <Text size={13} color="#FFFFFF" numberOfLines={1}>{t('play_all')}</Text>
       </Button>
     </View>
   )
@@ -53,18 +46,16 @@ const styles = createStyle({
     width: '100%',
     flexGrow: 0,
     flexShrink: 0,
+    gap: 8,
   },
-  controlBtn: {
+  btn: {
     flexGrow: 1,
     flexShrink: 1,
-    width: '33%',
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
-  controlBtnText: {
-    fontSize: 13,
-    textAlign: 'center',
+    height: 28,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingLeft: 8,
+    paddingRight: 8,
   },
 })

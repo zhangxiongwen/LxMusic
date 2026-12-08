@@ -12,13 +12,16 @@ export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
   const openHomePage = () => {
-    void openUrl('https://github.com/1970905901/LX-Y-Music-IOS#readme')
+    void openUrl('https://github.com/zhangxiongwen/LxMusic')
   }
   const openUpstreamIos = () => {
     void openUrl('https://github.com/Q-1515/lx-music-mobile/tree/ios-adaptation')
   }
   const openUpstreamDebug = () => {
     void openUrl('https://github.com/WalnutBai/lx-lxwalnut-music-mobile/tree/main-debug')
+  }
+  const openPrevious = () => {
+    void openUrl('https://github.com/1970905901/LX-Y-Music-IOS')
   }
 
   const textLinkStyle = {
@@ -30,9 +33,14 @@ export default memo(() => {
   return (
     <Section title={t('setting_about')} sectionId="setting_about">
       <View style={styles.part}>
-        <Text style={styles.text}>本软件(LX-Y Music)完全免费，代码已开源。开源地址：</Text>
+        <Text style={styles.text}>
+          本项目是 LX Music 的 iOS 适配版。在保留原有听歌能力的基础上，对界面和操作做了适配，交互更接近常见音乐播放器的使用习惯。
+        </Text>
+      </View>
+      <View style={styles.part}>
+        <Text style={styles.text}>本软件(LX Music)完全免费，代码已开源。开源地址：</Text>
         <TouchableOpacity onPress={openHomePage}>
-          <Text style={textLinkStyle}>https://github.com/1970905901/LX-Y-Music-IOS</Text>
+          <Text style={textLinkStyle}>https://github.com/zhangxiongwen/LxMusic</Text>
         </TouchableOpacity>
       </View>
       <View style={styles.part}>
@@ -47,29 +55,6 @@ export default memo(() => {
         </Text>
       </View>
       <View style={styles.part}>
-        <Text style={styles.text}>
-          <Text style={styles.boldText}>
-            本项目没有微信公众号之类的所谓「官方账号」，也未在小米、华为、vivo
-            等应用商店发布同名应用，谨防被骗！
-          </Text>
-        </Text>
-      </View>
-      <View style={styles.part}>
-        <Text style={styles.text}>
-          若你使用过程中遇到<Text style={styles.boldText}>广告</Text>或者
-          <Text style={styles.boldText}>引流</Text>
-          （如需要加群、关注公众号之类才能使用或者升级）的信息，则表明你当前运行的软件是「第三方修改版」。
-        </Text>
-      </View>
-      <View style={styles.part}>
-        <Text style={styles.text}>
-          若在升级新版本时提示「<Text style={styles.boldText}>签名不一致</Text>
-          」，则表明你手机上的旧版本或者将要安装的新版本中
-          <Text style={styles.boldText}>有一方</Text>是「
-          <Text style={styles.boldText}>第三方修改版</Text>」。
-        </Text>
-      </View>
-      <View style={styles.part}>
         <Text style={styles.boldText}>致谢</Text>
         <Text style={styles.text}>
           本软件基于以下上游项目构建，在此致以诚挚的感谢：
@@ -80,11 +65,9 @@ export default memo(() => {
         <TouchableOpacity onPress={openUpstreamDebug}>
           <Text style={textLinkStyle}>WalnutBai/lx-lxwalnut-music-mobile (main-debug)</Text>
         </TouchableOpacity>
-      </View>
-      <View style={styles.part}>
-        <Text style={styles.text}>
-          QQ交流群：<Text style={styles.boldText}>1013518794</Text>
-        </Text>
+        <TouchableOpacity onPress={openPrevious}>
+          <Text style={textLinkStyle}>https://github.com/1970905901/LX-Y-Music-IOS</Text>
+        </TouchableOpacity>
       </View>
       <View style={styles.part}>
         <Text style={styles.boldText}>赞赏支持</Text>

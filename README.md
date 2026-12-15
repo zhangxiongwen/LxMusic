@@ -5,7 +5,9 @@
 
 <p align="center">一个基于 React Native 开发的音乐软件</p>
 
-本项目是 LX Music 的 iOS 适配版。在保留原有听歌能力的基础上，对界面和操作做了适配，交互更接近常见音乐播放器的使用习惯。
+本项目基于 LX Music，同时适配 iOS 和 Android。在保留原有听歌能力的基础上，对界面和操作做了适配，交互更接近常见音乐播放器的使用习惯。
+
+技术上，项目已升级到 React Native 0.81 和 React 19，并启用新架构。Android 端完成了 16KB 内存页对齐适配，可在 Android 15 及以上的 16KB 页大小设备上正常安装和运行。
 
 <p align="center">
   <img src="doc/images/000-recommend.png" width="32%" alt="推荐" />

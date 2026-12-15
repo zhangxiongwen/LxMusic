@@ -1,3 +1,4 @@
+import { Keyboard } from 'react-native'
 import { exitApp as utilExitApp } from '@/utils/nativeModules/utils'
 import { destroy as destroyPlayer } from '@/plugins/player/utils'
 import { initSetting as initAppSetting } from '@/config/setting'
@@ -70,6 +71,7 @@ export const removeComponentId = (name: string) => {
 
 export const setNavActiveId = (id: Parameters<typeof commonActions.setNavActiveId>['0']) => {
   if (id == commonState.navActiveId) return
+  Keyboard.dismiss()
   commonActions.setNavActiveId(id)
   if (id != 'nav_setting' && id != 'nav_play_history') {
     commonActions.setLastNavActiveId(id)

@@ -56,7 +56,33 @@ export default {
         total: page == 1,
         limit,
     })
-    return searchRequest.promise.then(({ body }) => body)
+    // 新接口在未登录时固定返回 code 400「搜索结果空」。已登录的设备还能用它，
+    // 拿不到结果时改走 cloudsearch，歌曲字段和原来的 simpleSongData 一致。
+    return searchRequest.promise.then(({ body }) => {
+      if (body && body.code === 200 && body.data) return body
+      return this.musicSearchCloud(str, page, limit)
+    }).catch(() => this.musicSearchCloud(str, page, limit))
+  },
+
+  musicSearchCloud(str, page, limit) {
+    const searchRequest = eapiRequest('/api/cloudsearch/pc', {
+      s: str,
+      type: 1,
+      limit,
+      total: page == 1,
+      offset: limit * (page - 1),
+    })
+    return searchRequest.promise.then(({ body }) => {
+      if (!body || body.code !== 200) return body
+      const songs = body.result?.songs || []
+      return {
+        code: 200,
+        data: {
+          resources: songs.map(song => ({ baseInfo: { simpleSongData: song } })),
+          totalCount: body.result?.songCount || songs.length,
+        },
+      }
+    })
   },
 
   async searchBySerpApi(str) {

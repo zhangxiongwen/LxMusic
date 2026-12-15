@@ -5,11 +5,12 @@ import {setComponentId, setNavActiveId} from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
+import BottomTabs from './Vertical/BottomTabs'
 import { navigations } from '@/navigation'
 import ArtistSelectorManager from '@/components/ArtistSelectorManager'
 import settingState from '@/store/setting/state'
 import {useI18n} from "@/lang";
-import {BackHandler} from "react-native";
+import {BackHandler, Platform} from "react-native";
 import {toast} from "@/utils/tools.ts";
 import commonState from '@/store/common/state'
 import {useBackHandler} from "@/utils/hooks/useBackHandler.ts";
@@ -78,7 +79,9 @@ export default ({ componentId }: Props) => {
 
   return (
     <>
-      <PageContent>{isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}</PageContent>
+      <PageContent washContent={false} footer={Platform.OS === 'android' && !isHorizontalMode ? <BottomTabs /> : undefined}>
+        {isHorizontalMode ? <Horizontal componentId={componentId} /> : <Vertical componentId={componentId} />}
+      </PageContent>
       <ArtistSelectorManager />
       <WebLoginManager />
       <QQWebLoginManager />

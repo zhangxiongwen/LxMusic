@@ -17,6 +17,8 @@ export interface InitState {
   musicInfo: LX.Player.MusicInfo
 
   isPlay: boolean
+  // 进度条真正在走。缓冲、加载时按钮可以是暂停，但封面不能转。
+  isProgressing: boolean
   volume: number
   playRate: number
   statusText: string
@@ -64,6 +66,7 @@ const state: InitState = {
   },
 
   isPlay: false,
+  isProgressing: false,
   volume: 1,
   playRate: 1,
   statusText: '',

@@ -229,28 +229,20 @@ export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Pla
 }
 
 export const loadTrackPlayerResource = async(musicInfo: LX.Player.PlayMusic, url: string, time: number, shouldAutoStart: boolean) => {
-  const currentTrackIndex = await TrackPlayer.getCurrentTrack()
   const tracks = buildTracks(musicInfo, url)
   const track = tracks[0]
   await TrackPlayer.add(tracks).then(() => list.push(...tracks))
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  const trackIndex = queue.findIndex(t => t.id == track.id)
+  if (trackIndex < 0) throw new Error('播放队列没有写入当前歌曲')
+  await TrackPlayer.skip(trackIndex)
   global.lx.playerTrackId = track.id
 
-  if (currentTrackIndex == null) {
-    if (!isTempTrack(track.id as string)) {
-      if (time) await seekToTime(time)
-      if (!shouldAutoStart) {
-        await TrackPlayer.pause()
-      } else {
-        await TrackPlayer.play()
-        await applyCurrentVolume()
-      }
-    }
-  } else {
-    await TrackPlayer.pause()
-    if (!isTempTrack(track.id as string)) {
-      await seekToTime(time)
+  if (!isTempTrack(track.id as string)) {
+    if (time) await seekToTime(time)
+    if (!shouldAutoStart) {
+      await TrackPlayer.pause()
+    } else {
       await TrackPlayer.play()
       await applyCurrentVolume()
     }

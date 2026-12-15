@@ -17,7 +17,7 @@ const mapTrackPlayerState = (state: TPState): UnifiedPlaybackState | null => {
     case TPState.Stopped:
       return 'stopped'
     case TPState.Ready:
-      return 'paused'
+      return 'ready'
     case TPState.None:
     default:
       return 'idle'

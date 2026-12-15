@@ -2,6 +2,7 @@ export type UnifiedPlaybackState =
   | 'idle'
   | 'loading'
   | 'buffering'
+  | 'ready'
   | 'playing'
   | 'paused'
   | 'stopped'

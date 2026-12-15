@@ -1,5 +1,5 @@
-import {memo, useCallback, useMemo, useRef} from 'react'
-import { PanResponder, View, TouchableOpacity } from 'react-native'
+import {memo, useCallback, useMemo, useRef, useState} from 'react'
+import { PanResponder, Platform, View, TouchableOpacity, type LayoutChangeEvent } from 'react-native'
 import { useKeyboard } from '@/utils/hooks'
 import Pic from './components/Pic'
 import Title from './components/Title'
@@ -17,7 +17,7 @@ import PlayerPlaylist, { PlayerPlaylistType } from '@/components/player/PlayerPl
 import playerState from '@/store/player/state'
 import { LIST_IDS } from '@/config/constant'
 
-export default memo(({ componentId, isHome = false }: { componentId?: string, isHome?: boolean }) => {
+export default memo(({ componentId, isHome = false, extraBottomOffset = 0 }: { componentId?: string, isHome?: boolean, extraBottomOffset?: number }) => {
   const { keyboardShown } = useKeyboard()
   const statusBarHeight = useStatusbarHeight()
   const bottomInset = isHome || (statusBarHeight > 0 && statusBarHeight <= 20) ? 0 : 34
@@ -26,6 +26,13 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
   const longPressedRef = useRef(false)
   const navigatingRef = useRef(false)
   const playlistRef = useRef<PlayerPlaylistType>(null)
+  const [barHeight, setBarHeight] = useState(0)
+  // 列表面板只铺到播放条上沿；打开时把播放条这一层换成面板同色，播放条压在白底上，不再透出背景图
+  const [playlistVisible, setPlaylistVisible] = useState(false)
+  const handleBarLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height)
+    setBarHeight(height => height === next ? height : next)
+  }, [])
   const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
   const picOpacity = useSettingValue('theme.picOpacity')
   const isSwipeToShowPlaylist = useSettingValue('player.isSwipeToShowPlaylist')
@@ -58,6 +65,7 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
 
   const handleShowPlaylist = () => {
     playlistRef.current?.show()
+    setPlaylistVisible(true)
   }
 
   // 注意：不要监听全局 showPlaylist 事件。该事件由播放详情页的控制条发出，
@@ -109,45 +117,81 @@ export default memo(({ componentId, isHome = false }: { componentId?: string, is
 
   const playerComponent = useMemo(
     () => {
-      return (
-        <View style={[styles.wrapper, { paddingBottom: bottomInset }]}>
-          <View
-            style={[
-              styles.container,
-              { backgroundColor: theme.isDark ? '#2C2C2E' : '#FFFFFF' },
-            ]}
-            {...panResponder.panHandlers}
-          >
-            <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
-              <Pic isHome={isHome} />
-              <View style={styles.center}>
-                <Title isHome={isHome} />
-                <PlayInfo isHome={isHome} />
-              </View>
-            </TouchableOpacity>
-            <View style={styles.right}>
-              <ControlBtn onShowPlaylist={handleShowPlaylist} />
+      const tabAlpha = 0.94
+      const pageWash = String(theme['c-main-background'] ?? '')
+      const pageAlpha = Number(pageWash.match(/rgba?\([^)]*?,\s*([\d.]+)\s*\)/)?.[1] ?? 1)
+      // 胶囊叠在页面底上，内部白要减掉这一层，看起来才和底栏一样透。
+      const innerAlpha = pageAlpha >= tabAlpha ? 0 : Math.round(((tabAlpha - pageAlpha) / (1 - pageAlpha)) * 100) / 100
+      const barWash = theme.isDark ? `rgba(28,28,30,${innerAlpha})` : `rgba(255,255,255,${innerAlpha})`
+      const tabWash = theme.isDark ? 'rgba(28,28,30,0.94)' : 'rgba(255,255,255,0.94)'
+      // 纯色主题的 c-main-background 是不透明白。播放条如果照铺，会变成一块实心白，
+      // 盖住后面的主题色。图片主题的这一层本来就是半透明的，圆角外要继续铺上。
+      const hasThemeImage = !!theme['bg-image']
+      const playlistWash = Platform.OS === 'android' && playlistVisible ? theme['c-content-background'] : undefined
+      const capsule = (
+        <View
+          style={[
+            styles.container,
+            {
+              backgroundColor: Platform.OS === 'android'
+                ? (hasThemeImage ? barWash : tabWash)
+                : (theme.isDark ? '#2C2C2E' : '#FFFFFF'),
+                ...(Platform.OS === 'android' ? { elevation: 0, boxShadow: '0px 0px 8px rgba(0,0,0,0.12)' } : null),
+            },
+          ]}
+          {...panResponder.panHandlers}
+        >
+          <TouchableOpacity style={styles.left} onPress={handleNavigate} onLongPress={handleLongPress} activeOpacity={0.8}>
+            <Pic isHome={isHome} />
+            <View style={styles.center}>
+              <Title isHome={isHome} />
+              <PlayInfo isHome={isHome} />
             </View>
+          </TouchableOpacity>
+          <View style={styles.right}>
+            <ControlBtn onShowPlaylist={handleShowPlaylist} />
           </View>
         </View>
       )
+      // 圆角切掉的四角也铺页面底，避免那里透出底图。左右间距保留。
+      if (Platform.OS === 'android' && isHome) {
+        return (
+          <View
+            onLayout={handleBarLayout}
+            style={[styles.wrapper, {
+              marginHorizontal: -6,
+              marginBottom: 0,
+              paddingHorizontal: 10,
+              paddingBottom: bottomInset + 10,
+              backgroundColor: playlistWash ?? (hasThemeImage ? theme['c-main-background'] : 'transparent'),
+            }]}
+          >
+            {capsule}
+          </View>
+        )
+      }
+      return (
+        <View onLayout={handleBarLayout} style={[styles.wrapper, { paddingBottom: bottomInset + 8, backgroundColor: playlistWash ?? 'transparent' }]}>
+          {capsule}
+        </View>
+      )
     },
-    [theme, isHome, bottomInset, handleShowPlaylist, panResponder.panHandlers, drawerLayoutPosition],
+    [theme, isHome, bottomInset, handleShowPlaylist, handleBarLayout, panResponder.panHandlers, drawerLayoutPosition, playlistVisible],
   )
 
   return (
     <>
       {keyboardShown ? null : playerComponent}
-      <PlayerPlaylist ref={playlistRef} />
+      <PlayerPlaylist ref={playlistRef} bottomOffset={barHeight + extraBottomOffset} onVisibleChange={setPlaylistVisible} />
     </>
   )
 })
 
 const styles = createStyle({
   wrapper: {
-    paddingHorizontal: 4,
-    paddingBottom: 0,
-    paddingTop: 6,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
+    paddingTop: 10,
   },
   container: {
     width: '100%',
@@ -159,9 +203,8 @@ const styles = createStyle({
     alignItems: 'center',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
   },
   left: {
     flexGrow: 1,

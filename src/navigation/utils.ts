@@ -1,3 +1,4 @@
+import { Keyboard } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 import { VERSION_MODAL, PACT_MODAL, SYNC_MODE_MODAL, ANNOUNCEMENT_MODAL } from './screenNames'
 import themeState from '@/store/theme/state'
@@ -8,9 +9,18 @@ export const getStatusBarStyle = (isDark: boolean) => (isDark ? 'light' : 'dark'
 
 export const dismissOverlay = async (compId: string) => Navigation.dismissOverlay(compId)
 
-export const pop = async (compId: string) => Navigation.pop(compId)
-export const popToRoot = async (compId: string) => Navigation.popToRoot(compId)
-export const popTo = async (compId: string) => Navigation.popTo(compId)
+export const pop = async (compId: string) => {
+  Keyboard.dismiss()
+  return Navigation.pop(compId)
+}
+export const popToRoot = async (compId: string) => {
+  Keyboard.dismiss()
+  return Navigation.popToRoot(compId)
+}
+export const popTo = async (compId: string) => {
+  Keyboard.dismiss()
+  return Navigation.popTo(compId)
+}
 
 export const showPactModal = () => {
   if (pendingOverlays.has(PACT_MODAL)) return

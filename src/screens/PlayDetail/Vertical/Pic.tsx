@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { View, Animated, Easing, TouchableWithoutFeedback } from 'react-native';
 import FastImage from '@d11/react-native-fast-image';
-import { useIsPlay, usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook';
+import { useIsProgressing, usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook';
 import { useWindowSize } from '@/utils/hooks';
 import { useSettingValue } from '@/store/setting/hook';
 import Image, { defaultHeaders } from '@/components/common/Image';
@@ -40,7 +40,7 @@ export default memo(({ componentId }: { componentId: string }) => {
   const playMusicInfo = usePlayMusicInfo();
   const { width: winWidth, height: winHeight } = useWindowSize();
   const statusBarHeight = useStatusbarHeight();
-  const isPlay = useIsPlay();
+  const isProgressing = useIsProgressing();
   const isCoverSpin = useSettingValue('playDetail.isCoverSpin');
 
   // 封面 URL：playerMusicInfo.pic 已兼容在线 + 下载两种来源（playInfo.ts setPlayerMusicInfo）。
@@ -113,20 +113,20 @@ export default memo(({ componentId }: { componentId: string }) => {
   }, [spinValue]);
 
   useEffect(() => {
-    if (isPlay && isCoverSpin) {
+    if (isProgressing && isCoverSpin) {
       startAnimation();
     } else {
       stopAnimation();
     }
-  }, [isPlay, isCoverSpin, startAnimation, stopAnimation]);
+  }, [isProgressing, isCoverSpin, startAnimation, stopAnimation]);
 
   useEffect(() => {
     stopAnimation();
     spinValue.setValue(0);
-    if (isPlay && isCoverSpin && musicId) {
+    if (isProgressing && isCoverSpin && musicId) {
       startAnimation();
     }
-  }, [musicId, isCoverSpin, startAnimation, stopAnimation, spinValue]);
+  }, [musicId, isProgressing, isCoverSpin, startAnimation, stopAnimation, spinValue]);
 
   useEffect(() => {
     return () => {

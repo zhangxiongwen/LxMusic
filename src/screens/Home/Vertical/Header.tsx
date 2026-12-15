@@ -1,4 +1,4 @@
-import { ScrollView, TouchableOpacity, View } from 'react-native'
+import { Platform, ScrollView, TouchableOpacity, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useI18n } from '@/lang'
@@ -47,7 +47,7 @@ const Header = () => {
   const clearBar = id === 'nav_love'
 
   return (
-    <View style={{ backgroundColor: clearBar ? 'transparent' : theme['c-content-background'], borderBottomColor: theme['c-border-background'], borderBottomWidth: clearBar ? 0 : 0.5 }}>
+    <View style={{ backgroundColor: Platform.OS === 'android' || clearBar ? 'transparent' : theme['c-content-background'], borderBottomColor: theme['c-border-background'], borderBottomWidth: Platform.OS === 'android' || clearBar ? 0 : 0.5 }}>
       <StatusBar />
       <View style={[styles.bar, { height: barHeight, marginTop: statusBarHeight }]}>
         {child ? (

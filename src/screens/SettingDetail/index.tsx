@@ -3,7 +3,7 @@ import { ScrollView } from 'react-native'
 import PageContent from '@/components/PageContent'
 import { setComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
-import { usePushedNavBar } from '@/navigation/pushedPage'
+import PushedNavBar from '@/navigation/PushedNavBar'
 import { subscribeScrollLock } from '@/utils/scrollLock'
 import { createStyle } from '@/utils/tools'
 import type { SettingScreenIds } from '@/screens/Home/Views/Setting/Main'
@@ -43,8 +43,6 @@ const Screen = ({ id }: { id: SettingScreenIds }) => {
 
 export default ({ componentId, screenId, title }: { componentId: string, screenId: SettingScreenIds, title: string }) => {
   const [scrollLocked, setScrollLocked] = useState(false)
-  usePushedNavBar(componentId, title)
-
   useEffect(() => {
     setComponentId(COMPONENT_IDS.settingDetail, componentId)
   }, [componentId])
@@ -52,7 +50,7 @@ export default ({ componentId, screenId, title }: { componentId: string, screenI
   useEffect(() => subscribeScrollLock(setScrollLocked), [])
 
   return (
-    <PageContent>
+    <PageContent header={<PushedNavBar componentId={componentId} title={title} />}>
       <ScrollView
         style={styles.page}
         contentContainerStyle={styles.content}

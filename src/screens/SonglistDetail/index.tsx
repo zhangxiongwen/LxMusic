@@ -13,7 +13,8 @@ import { useTheme } from '@/store/theme/hook'
 import { BorderWidths } from '@/theme'
 import { pop } from '@/navigation'
 import { setComponentId } from '@/core/common'
-import { usePushedNavBar } from '@/navigation/pushedPage'
+import PushedNavBar from '@/navigation/PushedNavBar'
+import PageContent from '@/components/PageContent'
 import commonState from '@/store/common/state'
 import { Icon } from '@/components/common/Icon'
 import { bindSonglistNavSearch } from './NavSearch'
@@ -135,7 +136,7 @@ export default ({ info, onBack, initialScrollToInfo, componentId }: { info: List
   const playerMusicInfo = usePlayerMusicInfo()
   const initialScrollDoneRef = useRef(false)
 
-  usePushedNavBar(componentId, info.name || '歌单', undefined, SONGLIST_NAV_SEARCH)
+  const navTitle = info.name || '歌单'
   useEffect(() => bindSonglistNavSearch(setSearchText), [])
   useEffect(() => {
     if (componentId) setComponentId(COMPONENT_IDS.songlistDetail, componentId)
@@ -245,12 +246,12 @@ export default ({ info, onBack, initialScrollToInfo, componentId }: { info: List
   }, [])
 
   return (
-    <View style={{ flex: 1 }}>
+    <PageContent header={<PushedNavBar componentId={componentId} title={navTitle} titleComponent={SONGLIST_NAV_SEARCH} onBack={handleBack} />}>
       <ListInfoContext.Provider value={info}>
         <MusicList ref={musicListRef} playingId={playerMusicInfo.id} componentId={commonState.componentIds[commonState.componentIds.length - 1]?.id} isCreator={true} searchText={searchText} isFuzzySearch ListHeaderComponent={ListHeaderComponent} onListUpdate={handleListUpdate} />
       </ListInfoContext.Provider>
       <PlayerBar />
-    </View>
+    </PageContent>
   )
 }
 

@@ -88,6 +88,10 @@ export class StateEvent extends Event {
     this.emit('playStateChanged', state)
   }
 
+  playProgressingChanged(state: PlayerState['isProgressing']) {
+    this.emit('playProgressingChanged', state)
+  }
+
   playProgressChanged(progress: PlayerState['progress']) {
     this.emit('playProgressChanged', progress)
   }

@@ -26,6 +26,10 @@ export default forwardRef<BlankViewType, BlankViewProps>(({ onSearch }, ref) => 
   const isShowHistorySearch = useSettingValue('search.isShowHistorySearch')
   const t = useI18n()
   const theme = useTheme()
+  // 热搜/历史开着但都没有内容时（比如刚安装），也显示占位文字，避免整页空白
+  const [hotEmpty, setHotEmpty] = useState(true)
+  const [historyEmpty, setHistoryEmpty] = useState(true)
+  const hasContent = (isShowHotSearch && !hotEmpty) || (isShowHistorySearch && !historyEmpty)
 
   const handleShow = (source: Source) => {
     hotSearchRef.current?.show(source)
@@ -49,26 +53,38 @@ export default forwardRef<BlankViewType, BlankViewProps>(({ onSearch }, ref) => 
   )
 
   return visible ? (
-    isShowHotSearch || isShowHistorySearch ? (
-      <ScrollView>
-        <View style={styles.content}>
-          {isShowHotSearch ? <HotSearch ref={hotSearchRef} onSearch={onSearch} /> : null}
-          {isShowHistorySearch ? (
-            <HistorySearch ref={historySearchRef} onSearch={onSearch} />
-          ) : null}
+    <View style={styles.container}>
+      {isShowHotSearch || isShowHistorySearch ? (
+        <ScrollView style={hasContent ? styles.container : styles.hidden}>
+          <View style={styles.content}>
+            {isShowHotSearch ? <HotSearch ref={hotSearchRef} onSearch={onSearch} onEmptyChange={setHotEmpty} /> : null}
+            {isShowHistorySearch ? (
+              <HistorySearch ref={historySearchRef} onSearch={onSearch} onEmptyChange={setHistoryEmpty} />
+            ) : null}
+          </View>
+        </ScrollView>
+      ) : null}
+      {hasContent ? null : (
+        <View style={styles.welcome}>
+          <Text size={22} color={theme['c-font-label']}>
+            {t('search__welcome')}
+          </Text>
         </View>
-      </ScrollView>
-    ) : (
-      <View style={styles.welcome}>
-        <Text size={22} color={theme['c-font-label']}>
-          {t('search__welcome')}
-        </Text>
-      </View>
-    )
+      )}
+    </View>
   ) : null
 })
 
 const styles = createStyle({
+  container: {
+    flex: 1,
+  },
+  hidden: {
+    position: 'absolute',
+    width: 0,
+    height: 0,
+    opacity: 0,
+  },
   content: {
     // paddingTop: 15,
     paddingBottom: 15,

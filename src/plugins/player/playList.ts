@@ -66,16 +66,15 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
 let playPromise = Promise.resolve()
 let actionId = Math.random()
 export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number, quality?: LX.Quality | null) => {
-  const id = actionId = Math.random()
-  void playPromise.finally(() => {
+  actionId = Math.random()
+  const id = actionId
+  playPromise = handlePlayMusic(musicInfo, url, time, quality).catch((err: Error & { lxHandled?: boolean }) => {
     if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time, quality).catch((err: Error & { lxHandled?: boolean }) => {
-      console.log(err)
-      if (!err?.lxHandled) {
-        global.app_event.error()
-        global.app_event.playerError()
-      }
-    })
+    console.log(err)
+    if (!err?.lxHandled) {
+      global.app_event.error()
+      global.app_event.playerError()
+    }
   })
 }
 

@@ -1,13 +1,12 @@
 import TrackPlayer from 'react-native-track-player'
 import { Platform } from 'react-native'
-import BackgroundTimer from 'react-native-background-timer'
 import { updateMetaData } from './playList'
 import { initUnifiedPlayerEngine, onUnifiedPlayerEvent } from './engine'
 import { getNativeFlacTrackId, setNativeFlacRate, setNativeFlacVolume } from './nativeFlac'
 import { getPosition, isEmpty, setStop } from './utils'
 import { exitApp } from '@/core/common'
 import { playNext, setMusicUrl } from '@/core/player/player'
-import { setStatusText } from '@/core/player/playStatus'
+import { isPlaybackRequested, setIsPlay, setIsProgressing, setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
 import { isActive } from '@/utils/tools'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
@@ -26,18 +25,18 @@ export const initUnifiedPlayerController = () => {
 
   let retryNum = 0
   let prevTimeoutId: string | null = null
-  let loadingTimeout: number | null = null
-  let delayNextTimeout: number | null = null
+  let loadingTimeout: ReturnType<typeof setTimeout> | null = null
+  let delayNextTimeout: ReturnType<typeof setTimeout> | null = null
 
   const clearLoadingTimeout = () => {
     if (!loadingTimeout) return
-    BackgroundTimer.clearTimeout(loadingTimeout)
+    clearTimeout(loadingTimeout)
     loadingTimeout = null
   }
 
   const startLoadingTimeout = () => {
     clearLoadingTimeout()
-    loadingTimeout = BackgroundTimer.setTimeout(() => {
+    loadingTimeout = setTimeout(() => {
       if (prevTimeoutId == playerState.musicInfo.id) {
         prevTimeoutId = null
         void playNext(true)
@@ -50,13 +49,13 @@ export const initUnifiedPlayerController = () => {
 
   const clearDelayNextTimeout = () => {
     if (!delayNextTimeout) return
-    BackgroundTimer.clearTimeout(delayNextTimeout)
+    clearTimeout(delayNextTimeout)
     delayNextTimeout = null
   }
 
   const addDelayNextTimeout = () => {
     clearDelayNextTimeout()
-    delayNextTimeout = BackgroundTimer.setTimeout(() => {
+    delayNextTimeout = setTimeout(() => {
       if (global.lx.isPlayedStop) {
         setStatusText('')
         return
@@ -88,6 +87,7 @@ export const initUnifiedPlayerController = () => {
       })
       return
     }
+    setPlaybackRequested(false)
     if (!isEmpty()) void setStop()
     if (isActive()) {
       setStatusText(global.i18n.t('player__error'))
@@ -95,6 +95,31 @@ export const initUnifiedPlayerController = () => {
     } else {
       void playNext(true)
     }
+  }
+
+  const isTransientStatus = () => {
+    const text = playerState.statusText
+    return text == global.i18n.t('player__buffering') || text == global.i18n.t('player__loading')
+  }
+
+  // 缓冲和加载都是播放过程。按钮保持暂停，提示保留到真正播出或用户暂停。
+  const showWaiting = (text: string) => {
+    if (!isPlaybackRequested() || global.lx.isPlayedStop || !playerState.musicInfo.id) return
+    setIsProgressing(false)
+    setIsPlay(true)
+    global.app_event.playerWaiting()
+    setStatusText(text)
+  }
+
+  const settleStopped = (state: 'paused' | 'stopped' | 'idle', driver: 'trackPlayer' | 'nativeFlac') => {
+    clearLoadingTimeout()
+    if (driver == 'nativeFlac' && state != 'paused') global.lx.playerTrackId = ''
+    // 切歌会先 stop。这个回调如果晚于新歌的缓冲到达，不能把暂停按钮和缓冲提示清掉。
+    if (isPlaybackRequested() && !global.lx.isPlayedStop) return
+    setIsProgressing(false)
+    if (isTransientStatus()) setStatusText('')
+    global.app_event.playerPause()
+    global.app_event.pause()
   }
 
   onUnifiedPlayerEvent(async(event) => {
@@ -111,16 +136,22 @@ export const initUnifiedPlayerController = () => {
           case 'loading':
             if (!global.lx.isPlayedStop && playerState.musicInfo.id) startLoadingTimeout()
             global.app_event.playerLoadstart()
-            setStatusText(global.i18n.t('player__loading'))
+            showWaiting(global.i18n.t('player__loading'))
             break
           case 'buffering':
             if (!global.lx.isPlayedStop && playerState.musicInfo.id) startLoadingTimeout()
-            global.app_event.pause()
-            global.app_event.playerWaiting()
-            setStatusText(global.i18n.t('player__buffering'))
+            showWaiting(global.i18n.t('player__buffering'))
+            break
+          case 'ready':
+            if (isPlaybackRequested() && !global.lx.isPlayedStop && playerState.musicInfo.id) {
+              showWaiting(playerState.statusText || global.i18n.t('player__buffering'))
+              break
+            }
+            settleStopped('paused', event.driver)
             break
           case 'playing':
             clearLoadingTimeout()
+            setIsProgressing(true)
             setStatusText('')
             if (event.driver == 'nativeFlac') {
               global.lx.playerTrackId = getNativeFlacTrackId()
@@ -140,10 +171,7 @@ export const initUnifiedPlayerController = () => {
           case 'paused':
           case 'stopped':
           case 'idle':
-            clearLoadingTimeout()
-            if (event.driver == 'nativeFlac' && event.state != 'paused') global.lx.playerTrackId = ''
-            global.app_event.playerPause()
-            global.app_event.pause()
+            settleStopped(event.state, event.driver)
             break
         }
         if (global.lx.isPlayedStop) void handleExitApp('Timeout Exit')

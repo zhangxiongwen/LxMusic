@@ -62,7 +62,7 @@ export const getUnifiedPlaybackState = async(): Promise<UnifiedPlaybackState> =>
     case State.Stopped:
       return 'stopped'
     case State.Ready:
-      return 'paused'
+      return 'ready'
     case State.None:
     default:
       return 'idle'

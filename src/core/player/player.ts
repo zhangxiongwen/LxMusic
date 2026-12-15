@@ -7,7 +7,7 @@ import {
   setResource,
   setStop, initTrackInfo,
 } from '@/plugins/player'
-import { setStatusText } from '@/core/player/playStatus'
+import { setIsPlay, setIsProgressing, setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { getList, setPlayMusicInfo, setMusicInfo, setPlayListId } from '@/core/player/playInfo'
@@ -26,11 +26,9 @@ import { getRandom } from '@/utils/common'
 import { filterList } from './utils'
 import { startPreload } from './preload'
 import { preloadLog } from '@/utils/preloadLog'
-import BackgroundTimer from 'react-native-background-timer'
 import {
   checkIgnoringBatteryOptimization,
   checkNotificationPermission,
-  debounceBackgroundTimer,
   toast,
 } from '@/utils/tools'
 
@@ -42,9 +40,41 @@ const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   return `${musicInfo.id}_${tInfo?.id ?? ''}`
 }
 
-// bug②: 未设置自定义音源时，列表循环播放失败会无限递归 playNext。
-// 这里统计连续加载失败次数，整列循环一遍仍无一可播则停止并提示。
-let consecutiveLoadFailures = 0
+// 同一首歌播放失败按 id 记次数。任何一首成功就把记录清空。
+// 某一首累计到 2 次就停掉列表，避免一两首歌来回重试停不下来。
+const playFailCounts = new Map<string, number>()
+let autoAdvanceStopped = false
+let failureCountedForAttempt = false
+
+const songIdOf = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null | undefined) => {
+  if (!musicInfo) return ''
+  if ('progress' in musicInfo) return musicInfo.metadata.musicInfo.id
+  return musicInfo.id
+}
+
+export const clearPlayFailCounts = () => {
+  playFailCounts.clear()
+  autoAdvanceStopped = false
+  failureCountedForAttempt = false
+}
+
+export const beginPlayAttempt = () => {
+  failureCountedForAttempt = false
+}
+
+/** 同一次尝试只记一次。next=去播下一首，stop=有歌已失败 2 次，ignore=这次已经记过。 */
+export const recordPlayFailure = (
+  musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null | undefined,
+): 'next' | 'stop' | 'ignore' => {
+  if (autoAdvanceStopped) return 'stop'
+  if (failureCountedForAttempt) return 'ignore'
+  const id = songIdOf(musicInfo)
+  if (!id) return 'ignore'
+  failureCountedForAttempt = true
+  const next = (playFailCounts.get(id) ?? 0) + 1
+  playFailCounts.set(id, next)
+  return next >= 2 ? 'stop' : 'next'
+}
 
 // 播放失败「切换平台」策略的平台尝试顺序：企鹅(tx) → 网易(wy) → 酷狗(kg) → 酷我(kw) → 咪咕(mg)
 // 仅作用于 executeFailureStrategy 的 togglePlatform 分支，不影响侧边栏/搜索等 UI 的平台顺序。
@@ -301,6 +331,12 @@ export const executeFailureStrategy = async (
       }
       case 'playNext': {
         console.log('[播放策略] [播放下一首] 执行播放下一首')
+        const action = recordPlayFailure(currentMusicInfo)
+        if (action === 'ignore') return null
+        if (action === 'stop') {
+          haltForRepeatedPlayFailure()
+          return null
+        }
         setStatusText('播放下一首...')
         void playNext(true)
         return null
@@ -313,17 +349,17 @@ export const executeFailureStrategy = async (
 }
 
 const createDelayNextTimeout = (delay: number) => {
-  let timeout: number | null
+  let timeout: ReturnType<typeof setTimeout> | null = null
   const clearDelayNextTimeout = () => {
     if (timeout) {
-      BackgroundTimer.clearTimeout(timeout)
+      clearTimeout(timeout)
       timeout = null
     }
   }
 
   const addDelayNextTimeout = () => {
     clearDelayNextTimeout()
-    timeout = BackgroundTimer.setTimeout(() => {
+    timeout = setTimeout(() => {
       timeout = null
       if (global.lx.isPlayedStop) return
       void playNext(true)
@@ -340,6 +376,17 @@ const { addDelayNextTimeout: addLoadTimeout, clearDelayNextTimeout: clearLoadTim
   createDelayNextTimeout(30000)
 
 let cancelDelayRetry: (() => void) | null = null
+
+export function haltForRepeatedPlayFailure() {
+  if (autoAdvanceStopped) return
+  autoAdvanceStopped = true
+  clearDelayNextTimeout()
+  clearLoadTimeout()
+  if (cancelDelayRetry) cancelDelayRetry()
+  setPlaybackRequested(false)
+  void setStop()
+  toast(global.i18n.t('player__no_available_source'))
+}
 const delayRetry = async (
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem,
   isRefresh = false
@@ -400,7 +447,12 @@ const getMusicPlayUrl = async (
     })
   })
     .then((url) => {
-      if (global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
+      if (global.lx.isPlayedStop) return null
+      // 只在切到了另一首歌、或这次取地址已经被新请求取代时丢掉结果。
+      // 不能因为 isPlay 仍为 true 就丢掉：点播放时状态往往还没被停掉的回调改掉，
+      // 缓存地址会立刻返回，结果被判成过期，播放器就一直停在「音频加载出错」。
+      if (createGettingUrlId(musicInfo) != global.lx.gettingUrlId) return null
+      if (musicInfo.id != playerState.playMusicInfo.musicInfo?.id) return null
 
       return url
     })
@@ -424,6 +476,7 @@ export const setMusicUrl = (
 ) => {
   // addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
+  beginPlayAttempt()
   if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
   void getMusicPlayUrl(musicInfo, isRefresh)
@@ -436,9 +489,7 @@ export const setMusicUrl = (
         setStatusText('')
 
         setResource(currentMusicInfo, url, playerState.progress.nowPlayTime)
-        // 成功取得并加载音源，清零连续失败计数
-        consecutiveLoadFailures = 0
-        
+
         preloadLog.info(`Current song URL ready, triggering preload`)
         startPreload()
       } else {
@@ -450,14 +501,10 @@ export const setMusicUrl = (
       setStatusText(err.message as string)
       global.app_event.error()
 
-      // bug②: 连续加载失败达到当前列表长度，说明整列都无可播音源，停止并提示，避免无限循环
-      consecutiveLoadFailures++
-      const listId = playerState.playInfo.playerListId
-      const listLen = listId ? getList(listId).length : 0
-      if (listLen > 0 && consecutiveLoadFailures >= listLen) {
-        consecutiveLoadFailures = 0
-        void setStop()
-        toast(global.i18n.t('player__no_available_source'))
+      const action = recordPlayFailure(musicInfo)
+      if (action === 'ignore') return
+      if (action === 'stop') {
+        haltForRepeatedPlayFailure()
         return
       }
       void playNext(true)
@@ -527,7 +574,7 @@ const handleRestorePlay = async (restorePlayInfo: LX.Player.SavedPlayInfo) => {
     addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
 }
 
-const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) => {
+const startPlay = (musicInfo: LX.Player.PlayMusic) => {
   setMusicUrl(musicInfo)
 
   void getPicPath({ musicInfo, listId: playerState.playMusicInfo.listId }).then((url: string) => {
@@ -562,7 +609,7 @@ const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) =>
       if (musicInfo.id != playerState.playMusicInfo.musicInfo?.id) return
       setStatusText(global.i18n.t('lyric__load_error'))
     })
-}, 200)
+}
 
 export const handlePlay = async () => {
   if (!isInitialized()) {
@@ -590,16 +637,21 @@ export const handlePlay = async () => {
 
   if (!musicInfo) return
 
-  await setStop()
-  global.app_event.pause()
-
   clearDelayNextTimeout()
   clearLoadTimeout()
 
   if (settingState.setting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay)
     addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
 
-  debouncePlay(musicInfo)
+  // stop 的 Promise 在新架构下可能不结束。不能 await，否则取地址永远不会开始。
+  // 先把 stop 发出去，再取地址；地址要等异步结果，真正入队时 stop 已经完成。
+  // 这次播放是用户要的，晚到的 stop 回调不能把按钮改回播放。
+  setPlaybackRequested(true)
+  setIsProgressing(false)
+  void setStop()
+  global.app_event.pause()
+  setIsPlay(true)
+  startPlay(musicInfo)
 }
 
 /**
@@ -608,6 +660,7 @@ export const handlePlay = async () => {
  * @param index song position to play
  */
 export const playList = async (listId: string, index: number) => {
+  autoAdvanceStopped = false
   const prevListId = playerState.playInfo.playerListId
   setPlayListId(listId)
   setPlayMusicInfo(listId, getList(listId)[index])
@@ -738,6 +791,8 @@ export const playPlayMusicInfo = async(playMusicInfo: LX.Player.PlayMusicInfo) =
  * @returns
  */
 export const playNext = async (isAutoToggle = false): Promise<void> => {
+  if (isAutoToggle && autoAdvanceStopped) return
+  if (!isAutoToggle) autoAdvanceStopped = false
   if (playerState.tempPlayList.length) {
     const playMusicInfo = playerState.tempPlayList[0]
     removeTempPlayList(0)
@@ -857,6 +912,8 @@ export const playNext = async (isAutoToggle = false): Promise<void> => {
  * Play previous song
  */
 export const playPrev = async (isAutoToggle = false): Promise<void> => {
+  if (isAutoToggle && autoAdvanceStopped) return
+  if (!isAutoToggle) autoAdvanceStopped = false
   const playMusicInfo = playerState.playMusicInfo
   if (playMusicInfo.musicInfo == null) return handleToggleStop()
   const playInfo = playerState.playInfo
@@ -947,7 +1004,11 @@ export const playPrev = async (isAutoToggle = false): Promise<void> => {
  * Resume playback
  */
 export const play = () => {
+  autoAdvanceStopped = false
   if (playerState.playMusicInfo.musicInfo == null) return
+  setPlaybackRequested(true)
+  setIsProgressing(false)
+  setIsPlay(true)
   
   const currentMusicInfo = playerState.playMusicInfo.musicInfo
   const currentId = 'progress' in currentMusicInfo 
@@ -962,7 +1023,9 @@ export const play = () => {
       setMusicUrl(currentMusicInfo)
     return
   }
-  setStatusText('')
+  // 暂停后再点播放，引擎往往还在缓冲，不会重新发一次缓冲事件。
+  // 这里把「缓冲中」补回来，直到进度真正往前走。
+  setStatusText(global.i18n.t('player__buffering'))
   void setPlay()
 }
 
@@ -970,6 +1033,13 @@ export const play = () => {
  * Pause playback
  */
 export const pause = async () => {
+  setPlaybackRequested(false)
+  setIsProgressing(false)
+  setIsPlay(false)
+  const text = playerState.statusText
+  if (text == global.i18n.t('player__buffering') || text == global.i18n.t('player__loading')) {
+    setStatusText('')
+  }
   await setPause()
 }
 
@@ -977,6 +1047,7 @@ export const pause = async () => {
  * Stop playback
  */
 export const stop = async () => {
+  setPlaybackRequested(false)
   await setStop()
   setTimeout(() => {
     global.app_event.stop()
@@ -987,6 +1058,7 @@ export const stop = async () => {
  * Toggle play/pause
  */
 export const togglePlay = () => {
+  autoAdvanceStopped = false
   global.lx.isPlayedStop &&= false
   if (playerState.isPlay) {
     void pause()

@@ -1,9 +1,8 @@
-import { playNext, setMusicUrl, executeFailureStrategy } from '@/core/player/player'
-import { setStatusText } from '@/core/player/playStatus'
+import { playNext, setMusicUrl, executeFailureStrategy, clearPlayFailCounts } from '@/core/player/player'
+import { setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
 import { getPosition, isEmpty, setStop, setResource } from '@/plugins/player'
 import { getCurrentTrack } from '@/plugins/player/playList'
 import { isActive } from '@/utils/tools'
-import BackgroundTimer from 'react-native-background-timer'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { setNowPlayTime } from '@/core/player/progress'
@@ -14,13 +13,13 @@ export default () => {
   let strategyRetryCount = 0
   let strategyStartIndex = 0
   let prevTimeoutId: string | null = null
-  let loadingTimeout: number | null = null
-  let delayNextTimeout: number | null = null
+  let loadingTimeout: ReturnType<typeof setTimeout> | null = null
+  let delayNextTimeout: ReturnType<typeof setTimeout> | null = null
   let triedUrls: Set<string> | null = null
 
   const startLoadingTimeout = () => {
     clearLoadingTimeout()
-    loadingTimeout = BackgroundTimer.setTimeout(() => {
+    loadingTimeout = setTimeout(() => {
       if (global.lx.isPlayedStop) return
       void handleError()
     }, 25000)
@@ -28,13 +27,13 @@ export default () => {
 
   const clearLoadingTimeout = () => {
     if (!loadingTimeout) return
-    BackgroundTimer.clearTimeout(loadingTimeout)
+    clearTimeout(loadingTimeout)
     loadingTimeout = null
   }
 
   const clearDelayNextTimeout = () => {
     if (!delayNextTimeout) return
-    BackgroundTimer.clearTimeout(delayNextTimeout)
+    clearTimeout(delayNextTimeout)
     delayNextTimeout = null
   }
 
@@ -45,6 +44,7 @@ export default () => {
   }
 
   const handlePlaying = () => {
+    clearPlayFailCounts()
     setStatusText('')
     clearLoadingTimeout()
   }
@@ -94,6 +94,7 @@ export default () => {
             triedUrls = null
             strategyStartIndex = 0
             global.lx.playerError = true
+            setPlaybackRequested(false)
             if (!isEmpty()) void setStop()
             setStatusText(global.i18n.t('player__error'))
           }
@@ -102,6 +103,7 @@ export default () => {
           triedUrls = null
           strategyStartIndex = 0
           global.lx.playerError = true
+          setPlaybackRequested(false)
           if (!isEmpty()) void setStop()
           setStatusText(global.i18n.t('player__error'))
         })
@@ -109,6 +111,7 @@ export default () => {
     }
 
     global.lx.playerError = true
+    setPlaybackRequested(false)
     if (!isEmpty()) void setStop()
     setStatusText(global.i18n.t('player__error'))
   }

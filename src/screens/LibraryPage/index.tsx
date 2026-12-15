@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import PageContent from '@/components/PageContent'
 import { setComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
-import { usePushedNavBar } from '@/navigation/pushedPage'
+import PushedNavBar from '@/navigation/PushedNavBar'
 import SettingList from '@/screens/Home/Views/Setting/Vertical'
 import Mylist from '@/screens/Home/Views/Mylist'
 import PlayHistory from '@/screens/Home/Views/PlayHistory'
@@ -87,13 +87,9 @@ const Body = ({ pageId, listId }: { pageId: LibraryPageId, listId?: string }) =>
 }
 
 export default ({ componentId, pageId, title, listId }: { componentId: string, pageId: LibraryPageId, title: string, listId?: string }) => {
-  usePushedNavBar(
-    componentId,
-    title,
-    pageId === 'nav_local_download'
-      ? { id: 'openDownloadManager', text: '下载管理', onPress: () => { navigations.pushDownloadManagerScreen(componentId) } }
-      : undefined,
-  )
+  const right = pageId === 'nav_local_download'
+    ? { id: 'openDownloadManager', text: '下载管理', onPress: () => { navigations.pushDownloadManagerScreen(componentId) } }
+    : undefined
 
   useEffect(() => {
     setComponentId(COMPONENT_IDS.libraryPage, componentId)
@@ -104,7 +100,7 @@ export default ({ componentId, pageId, title, listId }: { componentId: string, p
   }, [componentId, pageId])
 
   return (
-    <PageContent>
+    <PageContent header={<PushedNavBar componentId={componentId} title={title} right={right} />}>
       <View style={{ flex: 1 }}>
         <Body pageId={pageId} listId={listId} />
       </View>

@@ -31,8 +31,9 @@ export const loadPlaybackResource = async({
   time: number
   quality?: LX.Quality | null
 }) => {
-  const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  const shouldAutoStart = resolveShouldAutoStart(currentTrackIndex)
+  // 不在入队前等待 getCurrentTrack。新架构下这个调用可能一直不返回，
+  // 播放地址已经拿到，歌却进不了队列，界面就只剩「音频加载出错」。
+  const shouldAutoStart = global.lx.restorePlayInfo ? resolveShouldAutoStart(null) : true
 
   const useNativeFlac = Platform.OS == 'ios' && await shouldUseNativeFlacPlayer(musicInfo, url, quality)
 
@@ -69,7 +70,8 @@ export const loadPlaybackResource = async({
   }
 
   if (Platform.OS == 'ios') {
-    await resetNativeFlacPlayback().catch(() => {})
+    // 原生 FLAC 已停用。reset 里会同步等解码线程，不能挡在真正的入队前面。
+    void resetNativeFlacPlayback().catch(() => {})
   }
 
   const track = await loadTrackPlayerResource(musicInfo, url, time, shouldAutoStart)

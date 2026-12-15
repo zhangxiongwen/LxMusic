@@ -5,7 +5,7 @@
  * width:375
  * height:667
  */
-import { PixelRatio } from 'react-native'
+import { Dimensions, PixelRatio } from 'react-native'
 import { windowSizeTools } from './windowSizeTools'
 
 const designWidth = 375.0
@@ -20,7 +20,12 @@ let screenPxH = 0
 let scale = 1
 
 const recalc = () => {
-  const size = windowSizeTools.getSize()
+  const stored = windowSizeTools.getSize()
+  const window = Dimensions.get('window')
+  const size =
+    stored.width > 0 && stored.height > 0
+      ? stored
+      : { width: window.width, height: window.height }
   screenW = size.width
   screenH = size.height
   if (screenW > screenH) {
@@ -54,7 +59,8 @@ export function getTextSize(size: number) {
   // console.log(scaleWidth, scaleHeight)
   let scale = Math.min(scaleWidth, scaleHeight, 1.3)
   size = Math.floor((size * scale) / fontScale)
-  // console.log(size)
+  // Fabric rejects fontSize 0. A zero window size at first layout used to floor every size to 0.
+  if (size < 1) size = 1
   return size
 }
 export function setSpText(size: number) {

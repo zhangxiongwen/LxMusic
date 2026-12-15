@@ -144,9 +144,9 @@ export const isTempId = (trackId = global.lx.playerTrackId) => {
 // }
 
 const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: number, quality?: LX.Quality | null) => void, delay = 800) => {
-  let delayTimer: number | null = null
+  let delayTimer: ReturnType<typeof setTimeout> | null = null
   let isDelayRun = false
-  let timer: number | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
   let _musicInfo: LX.Player.PlayMusic | null = null
   let _url = ''
   let _time = 0
@@ -157,15 +157,15 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
     _time = time
     _quality = quality ?? null
     if (timer) {
-      BackgroundTimer.clearTimeout(timer)
+      clearTimeout(timer)
       timer = null
     }
     if (isDelayRun) {
       if (delayTimer) {
-        BackgroundTimer.clearTimeout(delayTimer)
+        clearTimeout(delayTimer)
         delayTimer = null
       }
-      timer = BackgroundTimer.setTimeout(() => {
+      timer = setTimeout(() => {
         timer = null
         let musicInfo = _musicInfo
         let url = _url
@@ -181,7 +181,7 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
     } else {
       isDelayRun = true
       fn(musicInfo, url, time, quality ?? null)
-      delayTimer = BackgroundTimer.setTimeout(() => {
+      delayTimer = setTimeout(() => {
         delayTimer = null
         isDelayRun = false
       }, 500)

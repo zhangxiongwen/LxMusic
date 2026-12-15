@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Animated, Easing, View } from 'react-native';
-import { usePlayerMusicInfo, useIsPlay } from '@/store/player/hook';
+import { usePlayerMusicInfo, useIsProgressing } from '@/store/player/hook';
 import { useWindowSize } from '@/utils/hooks';
 import { createStyle } from '@/utils/tools';
 import { HEADER_HEIGHT } from './components/Header';
@@ -14,7 +14,7 @@ export default memo(({ componentId }: { componentId: string }) => {
   const musicInfo = usePlayerMusicInfo();
   const { width: winWidth, height: winHeight } = useWindowSize();
   const statusBarHeight = useStatusbarHeight();
-  const isPlay = useIsPlay();
+  const isProgressing = useIsProgressing();
   const isCoverSpin = useSettingValue('playDetail.isCoverSpin');
   const coverSizeRaw = useSettingValue('playDetail.style.coverSize');
   const coverSize = typeof coverSizeRaw === 'number' && !isNaN(coverSizeRaw) ? coverSizeRaw : 100;
@@ -57,20 +57,20 @@ export default memo(({ componentId }: { componentId: string }) => {
   }, [spinValue]);
 
   useEffect(() => {
-    if (isPlay && isCoverSpin) {
+    if (isProgressing && isCoverSpin) {
       startAnimation();
     } else {
       stopAnimation();
     }
-  }, [isPlay, isCoverSpin, startAnimation, stopAnimation]);
+  }, [isProgressing, isCoverSpin, startAnimation, stopAnimation]);
 
   useEffect(() => {
     stopAnimation();
     spinValue.setValue(0);
-    if (isPlay && isCoverSpin) {
+    if (isProgressing && isCoverSpin) {
       startAnimation();
     }
-  }, [musicInfo.id, isCoverSpin, startAnimation, stopAnimation, spinValue]);
+  }, [musicInfo.id, isProgressing, isCoverSpin, startAnimation, stopAnimation, spinValue]);
 
   useEffect(() => {
     return () => {

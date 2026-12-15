@@ -41,6 +41,10 @@ export default {
 
     global.state_event.playStateChanged(isPlay)
   },
+  setIsProgressing(isProgressing: boolean) {
+    state.isProgressing = isProgressing
+    global.state_event.playProgressingChanged(isProgressing)
+  },
   setStatusText(statusText: string) {
     state.statusText = statusText
     global.state_event.playStateTextChanged(statusText)

@@ -31,7 +31,6 @@ import {
 } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
-import BackgroundTimer from 'react-native-background-timer'
 import { scaleSizeH, scaleSizeW, setSpText } from './pixelRatio'
 import { toOldMusicInfo } from './index'
 import { stringMd5 } from 'react-native-quick-md5'
@@ -517,12 +516,14 @@ export function throttleBackgroundTimer<Args extends any[]>(
   fn: (...args: Args) => void | Promise<void>,
   delay = 100
 ) {
-  let timer: number | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
   let _args: Args
   return (...args: Args) => {
     _args = args
     if (timer) return
-    timer = BackgroundTimer.setTimeout(() => {
+    // 前台播放不能依赖 react-native-background-timer。新架构里它的回调发不回 JS，
+    // 切歌防抖会一直不执行，表现就是点了播放只停掉当前音频。
+    timer = setTimeout(() => {
       timer = null
       void fn(..._args)
     }, delay)
@@ -539,12 +540,13 @@ export function debounceBackgroundTimer<Args extends any[]>(
   fn: (...args: Args) => void | Promise<void>,
   delay = 100
 ) {
-  let timer: number | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
   let _args: Args
   return (...args: Args) => {
     _args = args
-    if (timer) BackgroundTimer.clearTimeout(timer)
-    timer = BackgroundTimer.setTimeout(() => {
+    if (timer) clearTimeout(timer)
+    // 同上：用 JS 定时器，避免新架构下 BackgroundTimer 把播放加载回调丢掉。
+    timer = setTimeout(() => {
       timer = null
       void fn(..._args)
     }, delay)

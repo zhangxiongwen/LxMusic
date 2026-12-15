@@ -9,9 +9,11 @@ export interface AnimatedSlideUpPanelType {
 interface Props {
   children: React.ReactNode;
   onHide?: () => void;
+  // 列表底部要停在播放条和标签栏之上，否则后绘制的底栏会盖住最后几首歌。
+  bottomOffset?: number;
 }
 
-const AnimatedSlideUpPanel = forwardRef<AnimatedSlideUpPanelType, Props>(({ children, onHide }, ref) => {
+const AnimatedSlideUpPanel = forwardRef<AnimatedSlideUpPanelType, Props>(({ children, onHide, bottomOffset = 0 }, ref) => {
   const { height: windowHeight } = useWindowSize();
   const [isVisible, setIsVisible] = useState(false);
   const animatedValue = useRef(new Animated.Value(windowHeight)).current;
@@ -69,6 +71,7 @@ const AnimatedSlideUpPanel = forwardRef<AnimatedSlideUpPanelType, Props>(({ chil
           style={[
             StyleSheet.absoluteFill,
             {
+              bottom: bottomOffset,
               backgroundColor: 'rgba(0, 0, 0, 0.3)',
               opacity: animatedValue.interpolate({
                 inputRange: [0, windowHeight],
@@ -82,6 +85,7 @@ const AnimatedSlideUpPanel = forwardRef<AnimatedSlideUpPanelType, Props>(({ chil
         style={[
           styles.panel,
           {
+            bottom: bottomOffset,
             transform: [{ translateY: animatedValue }],
           },
         ]}

@@ -40,6 +40,7 @@ const ListItem = ({
 
 interface HistorySearchProps {
   onSearch: (keyword: string) => void
+  onEmptyChange?: (empty: boolean) => void
 }
 export interface HistorySearchType {
   show: () => void
@@ -50,6 +51,11 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
   const isUnmountedRef = useRef(false)
   const t = useI18n()
   const theme = useTheme()
+  const { onEmptyChange } = props
+
+  useEffect(() => {
+    onEmptyChange?.(!list.length)
+  }, [list.length, onEmptyChange])
 
   useEffect(() => {
     isUnmountedRef.current = false

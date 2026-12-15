@@ -22,7 +22,6 @@ const SOURCES: Array<{ id: LX.OnlineSource, name: string }> = [
 
 const DAILY_NAV: Partial<Record<LX.OnlineSource, 'nav_daily_rec' | 'nav_tx_daily_rec' | 'nav_kg_daily_rec'>> = {
   tx: 'nav_tx_daily_rec',
-  wy: 'nav_daily_rec',
   kg: 'nav_kg_daily_rec',
 }
 
@@ -92,7 +91,10 @@ export default () => {
           return (
             <Pressable
               key={item.id}
-              onPress={() => { setSource(item.id) }}
+              onPress={() => {
+                setSource(item.id)
+                if (!DAILY_NAV[item.id]) toast('这个音源还没有每日推荐')
+              }}
               style={[
                 styles.sourceChip,
                 { backgroundColor: selected ? theme['c-primary-font'] : theme['c-button-background'] },

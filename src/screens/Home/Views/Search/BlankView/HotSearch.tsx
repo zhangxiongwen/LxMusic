@@ -10,6 +10,7 @@ import { useI18n } from '@/lang'
 
 interface ListProps {
   onSearch: (keyword: string) => void
+  onEmptyChange?: (empty: boolean) => void
 }
 export interface HotSearchType {
   show: (source: Source) => void
@@ -45,6 +46,11 @@ export default forwardRef<HotSearchType, ListProps>((props, ref) => {
   const [list, setList] = useState<List>([])
   const t = useI18n()
   // const theme = useTheme()
+  const { onEmptyChange } = props
+
+  useEffect(() => {
+    onEmptyChange?.(!list.length)
+  }, [list.length, onEmptyChange])
 
   const isUnmountedRef = useRef(false)
   useEffect(() => {

@@ -67,6 +67,19 @@ export const useIsPlay = () => {
   return value
 }
 
+export const useIsProgressing = () => {
+  const [value, update] = useState(state.isProgressing)
+
+  useEffect(() => {
+    global.state_event.on('playProgressingChanged', update)
+    return () => {
+      global.state_event.off('playProgressingChanged', update)
+    }
+  }, [])
+
+  return value
+}
+
 export const useProgress = (autoUpdate = true) => {
   const [value, update] = useState(state.progress)
 

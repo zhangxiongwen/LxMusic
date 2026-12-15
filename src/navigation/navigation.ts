@@ -1,5 +1,6 @@
 import { Navigation } from 'react-native-navigation'
-import { InteractionManager } from 'react-native'
+import { InteractionManager, Keyboard, Platform } from 'react-native'
+import { iosLikeStackAnimations } from './stackAnimation'
 
 import {
   HOME_SCREEN,
@@ -29,6 +30,10 @@ import { resetSonglistNavSearch } from '@/screens/SonglistDetail/NavSearch'
 // const getTheme = () => getter('common', 'theme')(store.getState())
 
 
+// 图片主题的页面底色是背景图。Android 上如果把原生屏幕底色设成纯白，
+// 打开页面会先闪白，再盖住图片主题色。
+const pageBackground = (color: string) => (Platform.OS === 'android' ? 'transparent' : color)
+
 // 集中管理各界面 push 的进行中状态，防止快速重复点击/滑动导致界面卡死。
 const pendingPushes = new Set<string>()
 const isTopScreen = (id: COMPONENT_IDS) => {
@@ -38,6 +43,7 @@ const isTopScreen = (id: COMPONENT_IDS) => {
 const startPush = (id: COMPONENT_IDS, allowSameTop = false) => {
   if (pendingPushes.has(id)) return false
   if (!allowSameTop && isTopScreen(id)) return false
+  Keyboard.dismiss()
   pendingPushes.add(id)
   // 安全兜底：即使 push 的 Promise 始终不结算（如 RNN 返回 undefined 或原生转场挂起），
   // 也确保锁最终释放，避免界面永久卡死只能重启。
@@ -68,6 +74,7 @@ export async function pushHomeScreen() {
         bottom: 'always',
       },
     },
+    ...(Platform.OS === 'android' ? { animations: iosLikeStackAnimations() } : {}),
   })
 
   /*
@@ -126,11 +133,12 @@ export async function pushHomeScreen() {
                 },
                 navigationBar: {
           visible: true,
-          backgroundColor: theme['c-content-background'],
+          backgroundColor: pageBackground(theme['c-content-background']),
+          drawBehind: true,
         },
                 layout: {
                   orientation: getScreenOrientation(),
-                  componentBackgroundColor: theme['c-content-background'],
+                  componentBackgroundColor: pageBackground(theme['c-content-background']),
                   fitSystemWindows: false,
                   // @ts-expect-error RNN 运行期支持的安全区选项，当前类型未声明
                   safeAreaInsets: {
@@ -192,14 +200,16 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
     // 封面 Image 在原生层劫持成中间态（巨大、错位、静止），导致竖屏播放页封面异常。
     // 改用 RNN 内置默认 push 转场（skipAnimation 时仅启用 pop 滑出）。
     const playDetailAnimations = skipAnimation
-      ? { push: {}, pop: { content: { translationX: { from: 0, to: windowSizeTools.getSize().width, duration: 300 } } } }
+      ? Platform.OS === 'android'
+        ? { push: { enabled: false } }
+        : { push: {}, pop: { content: { translationX: { from: 0, to: windowSizeTools.getSize().width, duration: 300 } } } }
       : undefined
 
     // 原生转场背景色需与页面实际背景一致，否则 push 转场瞬间颜色跳变（闪屏）。
     // PageContent 有背景图时实际背景是 c-content-background（模糊封面 + 底色），
     // 无背景图时内容层用 c-main-background，两者在深色主题下色值不同，需动态匹配。
     const hasBgPic = !!(commonState.bgPic || settingState.setting['theme.customBgPicPath'])
-    const componentBackgroundColor = hasBgPic ? theme['c-content-background'] : theme['c-main-background']
+    const componentBackgroundColor = pageBackground(hasBgPic ? theme['c-content-background'] : theme['c-main-background'])
 
     void guardPush(Navigation.push(componentId, {
       component: {
@@ -218,7 +228,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
           },
           navigationBar: {
             visible: true,
-            backgroundColor: theme['c-content-background'],
+            backgroundColor: pageBackground(theme['c-content-background']),
           },
           layout: {
             orientation: getScreenOrientation(),
@@ -310,11 +320,11 @@ export function pushCommentScreen(componentId: string) {
           },
           navigationBar: {
             visible: true,
-            backgroundColor: theme['c-content-background'],
+            backgroundColor: pageBackground(theme['c-content-background']),
           },
           layout: {
             orientation: getScreenOrientation(),
-            componentBackgroundColor: theme['c-content-background'],
+            componentBackgroundColor: pageBackground(theme['c-content-background']),
                   fitSystemWindows: false,
                   // @ts-expect-error RNN 运行期支持的安全区选项，当前类型未声明
                   safeAreaInsets: {
@@ -324,6 +334,7 @@ export function pushCommentScreen(componentId: string) {
           },
           animations: {
             push: {
+              waitForRender: true,
               content: {
                 translationX: {
                   from: windowSizeTools.getSize().width,
@@ -401,10 +412,10 @@ export function pushCommentScreen(componentId: string) {
 //           },
 //           navigationBar: {
 //             // visible: false,
-//             backgroundColor: theme['c-content-background'],
+//             backgroundColor: pageBackground(theme['c-content-background']),
 //           },
 //           layout: {
-//             componentBackgroundColor: theme['c-content-background'],
+//             componentBackgroundColor: pageBackground(theme['c-content-background']),
 //             fitSystemWindows: false,
 //           },
 //           animations: {
@@ -575,11 +586,12 @@ export function pushArtistDetailScreen(componentId: string, artistInfo: { id: st
         },
         layout: {
           orientation: getScreenOrientation(),
-          componentBackgroundColor: theme['c-content-background'],
+          componentBackgroundColor: pageBackground(theme['c-content-background']),
                   fitSystemWindows: false,
         },
         animations: {
           push: {
+            waitForRender: true,
             content: {
               translationX: {
                 from: windowSizeTools.getSize().width,
@@ -626,11 +638,12 @@ export function pushAlbumDetailScreen(componentId: string, albumInfo: any) {
         },
         layout: {
           orientation: getScreenOrientation(),
-          componentBackgroundColor: theme['c-content-background'],
+          componentBackgroundColor: pageBackground(theme['c-content-background']),
                   fitSystemWindows: false,
         },
         animations: {
           push: {
+            waitForRender: true,
             content: {
               translationX: {
                 from: windowSizeTools.getSize().width,
@@ -694,11 +707,12 @@ export function pushSimilarSongsScreen(componentId: string, similarSongs: LX.Mus
         },
         layout: {
           orientation: getScreenOrientation(),
-          componentBackgroundColor: theme['c-content-background'],
+          componentBackgroundColor: pageBackground(theme['c-content-background']),
                   fitSystemWindows: false,
         },
         animations: {
           push: {
+            waitForRender: true,
             content: {
               translationX: {
                 from: windowSizeTools.getSize().width,

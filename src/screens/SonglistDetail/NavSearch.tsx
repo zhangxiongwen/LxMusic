@@ -70,8 +70,8 @@ const styles = {
     width: '100%' as const,
     height: 44,
     justifyContent: 'center' as const,
-    paddingLeft: 4,
-    paddingRight: 12,
+    paddingLeft: 0,
+    paddingRight: 0,
   },
   box: {
     flexDirection: 'row' as const,

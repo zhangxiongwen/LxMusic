@@ -41,7 +41,7 @@ export interface PlayerPlaylistType {
   show: () => void;
 }
 
-export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
+export default forwardRef<PlayerPlaylistType, { bottomOffset?: number, onVisibleChange?: (visible: boolean) => void }>((props, ref) => {
   const panelRef = useRef<AnimatedSlideUpPanelType>(null);
   const flatListRef = useRef<FlatList>(null);
   const t = useI18n();
@@ -313,11 +313,12 @@ export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
 
   const handlePanelHide = () => {
     setIsVisible(false);
+    props.onVisibleChange?.(false);
   };
 
   return (
     <>
-      <AnimatedSlideUpPanel ref={panelRef} onHide={handlePanelHide}>
+      <AnimatedSlideUpPanel ref={panelRef} onHide={handlePanelHide} bottomOffset={props.bottomOffset ?? 0}>
         <View style={{ ...styles.panelContent, backgroundColor: theme['c-content-background'] }}>
           <View style={{ ...styles.header, borderBottomColor: theme['c-border-background'] }}>
             <View style={styles.headerTitleContainer}>
@@ -335,6 +336,7 @@ export default forwardRef<PlayerPlaylistType, {}>((props, ref) => {
           <FlatList
             ref={flatListRef}
             style={styles.list}
+            contentContainerStyle={styles.listContent}
             data={playlist}
             renderItem={renderItem}
             keyExtractor={(item, index) => 'progress' in item ? item.id : item.id + index}
@@ -398,5 +400,8 @@ const styles = createStyle({
   },
   list: {
     flex: 1,
+  },
+  listContent: {
+    paddingBottom: 12,
   },
 });

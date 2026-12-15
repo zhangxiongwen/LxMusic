@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Animated, Easing, StyleSheet, TouchableOpacity } from 'react-native'
 import { navigations } from '@/navigation'
-import { useIsPlay, usePlayerMusicInfo } from '@/store/player/hook'
+import { useIsProgressing, usePlayerMusicInfo } from '@/store/player/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
@@ -71,14 +71,14 @@ const resetCoverSpin = (songId: string) => {
 
 export default ({ isHome }: { isHome: boolean }) => {
   const musicInfo = usePlayerMusicInfo()
-  const isPlay = useIsPlay()
+  const isProgressing = useIsProgressing()
   const longPressedRef = useRef(false)
 
   useEffect(() => {
-    wantCoverSpin = isPlay
+    wantCoverSpin = isProgressing
     if (musicInfo.id) resetCoverSpin(musicInfo.id)
-    if (!resettingCover) setCoverSpinning(isPlay)
-  }, [isPlay, musicInfo.id])
+    if (!resettingCover) setCoverSpinning(isProgressing)
+  }, [isProgressing, musicInfo.id])
 
   const rotate = spin.interpolate({
     inputRange: [0, 360],

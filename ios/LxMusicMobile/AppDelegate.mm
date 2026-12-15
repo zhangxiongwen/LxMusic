@@ -1,10 +1,17 @@
 #import "AppDelegate.h"
 #import <CommonCrypto/CommonCryptor.h>
 #import <CommonCrypto/CommonDigest.h>
+#import <React/RCTBridge.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTBundleURLProvider.h>
 #import <React/RCTEventEmitter.h>
+#import <ReactAppDependencyProvider/RCTAppDependencyProvider.h>
 #import <ReactNativeNavigation/ReactNativeNavigation.h>
+#if __has_include(<React-RCTAppDelegate/RCTAppSetupUtils.h>)
+#import <React-RCTAppDelegate/RCTAppSetupUtils.h>
+#elif __has_include(<React_RCTAppDelegate/RCTAppSetupUtils.h>)
+#import <React_RCTAppDelegate/RCTAppSetupUtils.h>
+#endif
 #import <Security/Security.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Accelerate/Accelerate.h>
@@ -4809,13 +4816,46 @@ RCT_REMAP_METHOD(sha1, sha1:(NSString *)input resolver:(RCTPromiseResolveBlock)r
   }
   self.window.backgroundColor = [UIColor systemBackgroundColor];
 
-  RCTBridge *bridge = [[RCTBridge alloc] initWithDelegate:self launchOptions:_launchOptions];
-  [ReactNativeNavigation bootstrapWithBridge:bridge];
+  // RNN 8 在新架构下要用 RCTHost 画页面。旧 Bridge 没有 SurfacePresenter，
+  // 首页永远等不到渲染完成，窗口会停在闪屏。
+  if (self.dependencyProvider == nil) {
+    self.dependencyProvider = [RCTAppDependencyProvider new];
+  }
+  if (self.reactNativeFactory == nil) {
+    self.reactNativeFactory = [[RCTReactNativeFactory alloc] initWithDelegate:self];
+  }
+
+  RCTAppSetupPrepareApp(UIApplication.sharedApplication, YES);
+  RCTEnableTurboModuleInterop(YES);
+  RCTEnableTurboModuleInteropBridgeProxy(YES);
+
+  UIStoryboard *launchStoryboard = [UIStoryboard storyboardWithName:@"LaunchScreen" bundle:nil];
+  UIViewController *launchController = [launchStoryboard instantiateInitialViewController];
+  if (launchController != nil) {
+    self.window.rootViewController = launchController;
+  }
+
+  RCTHost *host = [self.reactNativeFactory.rootViewFactory createReactHost:_launchOptions];
+  self.reactNativeFactory.rootViewFactory.reactHost = host;
+  [ReactNativeNavigation bootstrapWithHost:host];
   self.initialProps = @{};
 }
 
 - (NSArray<id<RCTBridgeModule>> *)extraModulesForBridge:(RCTBridge *)bridge {
-  return [ReactNativeNavigation extraModulesForBridge:bridge];
+  NSArray *modules = [ReactNativeNavigation extraModulesForBridge:bridge];
+  NSMutableArray<id<RCTBridgeModule>> *bridgeModules = [NSMutableArray array];
+  for (id module in modules) {
+    // RNN 8 仍把普通事件对象放进 extraModules。Debug 下 RN 会断言它必须实现 RCTBridgeModule，启动即闪退。
+    if ([module conformsToProtocol:@protocol(RCTBridgeModule)]) {
+      [bridgeModules addObject:module];
+    }
+  }
+  return bridgeModules;
+}
+
+- (NSURL *)bundleURL
+{
+  return [self getBundleURL];
 }
 
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge

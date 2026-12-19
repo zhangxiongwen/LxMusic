@@ -3,11 +3,13 @@
 
 <h1 align="center">LX Music 移动版</h1>
 
-<p align="center">一个基于 React Native 开发的音乐软件</p>
+<p align="center">基于 React Native 开发的音乐播放器，支持 iOS、Android 和 Apple CarPlay</p>
 
-本项目基于 LX Music，同时适配 iOS 和 Android。在保留原有听歌能力的基础上，对界面和操作做了适配，交互更接近常见音乐播放器的使用习惯。
+本项目基于 LX Music，适配 iOS 和 Android，iOS 版也已支持 **Apple CarPlay**。将 iPhone 连接到支持 CarPlay 的车机后，即可在车载屏幕上浏览推荐歌单和排行榜、播放收藏歌曲或查看播放历史。
 
 技术上，项目已升级到 React Native 0.81 和 React 19，并启用新架构。Android 端完成了 16KB 内存页对齐适配，可在 Android 15 及以上的 16KB 页大小设备上正常安装和运行。
+
+## iOS 适配界面
 
 <p align="center">
   <img src="doc/images/000-recommend.png" width="32%" alt="推荐" />
@@ -21,6 +23,36 @@
   <img src="doc/images/444-songlist.png" width="32%" alt="歌单" />
 </p>
 <p align="center">设置 · 歌单</p>
+
+## CarPlay 适配界面
+
+在「推荐」页浏览排行榜和歌单，或从「收藏」页直接点播喜欢的歌曲。播放页支持切歌、暂停，以及快进或快退 15 秒。
+
+<p align="center">
+  <img src="doc/images/carplay-recommend.png" width="49%" alt="CarPlay 推荐首页，包含每日推荐和排行榜入口" />
+  <img src="doc/images/carplay-favorites.png" width="49%" alt="CarPlay 我的收藏歌曲列表" />
+</p>
+<p align="center">推荐首页 · 我的收藏</p>
+
+<p align="center">
+  <img src="doc/images/carplay-now-playing.png" width="49%" alt="CarPlay 正在播放，显示专辑封面、进度和播放控制按钮" />
+  <img src="doc/images/carplay-chart.png" width="49%" alt="CarPlay 流行指数榜歌曲列表" />
+</p>
+<p align="center">正在播放 · 排行榜列表</p>
+
+以上截图来自连接 iPhone 的 CarPlay Simulator。
+
+### CarPlay 打包注意事项
+
+**自行打包并保留 CarPlay 功能时，签名所用的 Apple 开发者团队需要先获得 Apple 批准的 CarPlay 音频应用权限。** 安装已正确签名的版本时，用户无需自行申请。
+
+1. **申请权限。** 使用签名团队的开发者账号填写 [Apple CarPlay 权限申请表](https://developer.apple.com/contact/carplay/)，应用类型选择音频（Audio）。[组织账号由账户持有人（Account Holder）提交申请](https://developer.apple.com/help/account/capabilities/capability-requests/)。
+2. **配置 App ID。** 获批后，在 [Apple Developer](https://developer.apple.com/account/) 的 **Certificates, Identifiers & Profiles → Identifiers** 中，选择与应用 Bundle ID 对应的 App ID，启用 **CarPlay Audio App** 并保存。使用自己的团队打包时，请将项目的 Bundle ID 改为该团队注册的标识符。
+3. **更新签名。** 为该 App ID 重新生成所需的开发或分发描述文件（Provisioning Profile）。用 Xcode 打开 `ios/LxMusicMobile.xcworkspace`，选择 **LxMusicMobile → Signing & Capabilities**。项目默认使用自动签名，按 [Apple 的 CarPlay 配置指南](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development) 关闭 **Automatically manage signing**，为需要打包的配置选择对应团队和描述文件。
+
+项目已在 [LxMusicMobile.entitlements](ios/LxMusicMobile/LxMusicMobile.entitlements) 中声明 `com.apple.developer.carplay-audio`。如果签名报错或车机上看不到应用，请检查描述文件是否包含同一权限。仅在项目中添加这个键无法获得授权。
+
+## 项目说明
 
 本软件（LX Music）完全免费，代码已开源。开源地址：<https://github.com/zhangxiongwen/LxMusic>
 

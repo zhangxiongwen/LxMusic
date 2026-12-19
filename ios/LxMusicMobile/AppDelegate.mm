@@ -1,4 +1,5 @@
 #import "AppDelegate.h"
+#import "LXCarPlayManager.h"
 #import <CommonCrypto/CommonCryptor.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <React/RCTBridge.h>
@@ -641,8 +642,12 @@ static void LXApplyNowPlayingArtwork(UIImage *image, NSUInteger requestId) {
 static void LXSetNowPlayingArtwork(NSString *artworkPath) {
   NSMutableDictionary *info = LXNowPlayingMutableInfo();
   BOOL hasArtwork = info[MPMediaItemPropertyArtwork] != nil;
-  if (!artworkPath.length && LXNowPlayingArtworkPath == nil && !hasArtwork) return;
-  if (artworkPath.length && [artworkPath isEqualToString:LXNowPlayingArtworkPath] && (hasArtwork || LXNowPlayingArtworkTask != nil)) return;
+  if ((!artworkPath.length && LXNowPlayingArtworkPath == nil && !hasArtwork) ||
+      (artworkPath.length && [artworkPath isEqualToString:LXNowPlayingArtworkPath] && (hasArtwork || LXNowPlayingArtworkTask != nil))) {
+    // 同专辑或都没有封面时，歌名和进度仍然需要立即发布。
+    LXApplyNowPlayingInfo();
+    return;
+  }
 
   LXCancelNowPlayingArtworkTask();
   LXNowPlayingArtworkRequestId += 1;
@@ -767,6 +772,9 @@ static void LXRegisterTrackPlayerLifecycleObserver(void) {
 
 static void LXSetNowPlayingInfo(NSDictionary *metadata) {
   NSMutableDictionary *info = LXNowPlayingMutableInfo();
+  if ([metadata[@"isLoading"] isEqual:@YES]) {
+    LXNowPlayingState = MPNowPlayingPlaybackStatePaused;
+  }
 
   NSString *title = [metadata[@"title"] isKindOfClass:[NSString class]] ? metadata[@"title"] : nil;
   NSString *artist = [metadata[@"artist"] isKindOfClass:[NSString class]] ? metadata[@"artist"] : nil;
@@ -4569,6 +4577,7 @@ RCT_REMAP_METHOD(playNowPlaying, playNowPlaying:(NSDictionary *)options resolver
     // 媒体信息更容易判定为“未在播放”，尤其是首次播放和从后台恢复时。
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
     LXSetNowPlayingPlaybackState(MPNowPlayingPlaybackStatePlaying, options);
+    if (@available(iOS 14.0, *)) [[LXCarPlayManager sharedManager] playbackDidStart];
     resolve(nil);
   });
 }

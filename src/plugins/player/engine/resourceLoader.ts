@@ -11,6 +11,7 @@ import {
   clearTracks,
   ensureCurrentTrackMetadata,
   loadTrackPlayerResource,
+  trackPlayerState,
 } from '../trackPlayerCore'
 
 const resolveShouldAutoStart = (currentTrackIndex: number | null) => {
@@ -35,7 +36,9 @@ export const loadPlaybackResource = async({
   // 播放地址已经拿到，歌却进不了队列，界面就只剩「音频加载出错」。
   const shouldAutoStart = global.lx.restorePlayInfo ? resolveShouldAutoStart(null) : true
 
+  const generation = trackPlayerState.generation
   const useNativeFlac = Platform.OS == 'ios' && await shouldUseNativeFlacPlayer(musicInfo, url, quality)
+  if (generation !== trackPlayerState.generation) return
 
   if (useNativeFlac) {
     global.lx.playerStatus.ignoreTrackPlayerLifecycle = true
@@ -75,6 +78,7 @@ export const loadPlaybackResource = async({
   }
 
   const track = await loadTrackPlayerResource(musicInfo, url, time, shouldAutoStart)
+  if (!track) return
   ensureCurrentTrackMetadata({
     title: track.title,
     artist: track.artist,

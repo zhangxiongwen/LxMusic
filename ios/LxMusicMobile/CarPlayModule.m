@@ -5,8 +5,6 @@
 
 @implementation CarPlayModule {
   BOOL _hasListeners;
-  BOOL _pendingRefreshList;
-  BOOL _pendingWake;
   NSDictionary *_pendingPlayPayload;
 }
 
@@ -14,6 +12,10 @@ RCT_EXPORT_MODULE();
 
 + (BOOL)requiresMainQueueSetup {
   return YES;
+}
+
+- (dispatch_queue_t)methodQueue {
+  return dispatch_get_main_queue();
 }
 
 - (instancetype)init {
@@ -26,6 +28,18 @@ RCT_EXPORT_MODULE();
         return;
       }
       [strongSelf dispatchPlayAtListKey:listKey index:index musicId:musicId];
+    };
+    [LXCarPlayManager sharedManager].seekHandler = ^(NSInteger seconds) {
+      __strong typeof(weakSelf) strongSelf = weakSelf;
+      if (strongSelf && strongSelf->_hasListeners) {
+        [strongSelf sendEventWithName:@"onCarPlaySeekBy" body:@(seconds)];
+      }
+    };
+    [LXCarPlayManager sharedManager].browseHandler = ^(NSDictionary *event) {
+      __strong typeof(weakSelf) strongSelf = weakSelf;
+      if (strongSelf && strongSelf->_hasListeners) {
+        [strongSelf sendEventWithName:@"onCarPlayBrowse" body:event];
+      }
     };
 
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -41,38 +55,19 @@ RCT_EXPORT_MODULE();
 }
 
 - (NSArray<NSString *> *)supportedEvents {
-  return @[ @"onCarPlayPlay", @"onCarPlayPlayLove", @"onCarPlayRefreshList", @"onCarPlayWake" ];
+  return @[ @"onCarPlayPlay", @"onCarPlayPlayLove", @"onCarPlayRefreshList", @"onCarPlayWake", @"onCarPlaySeekBy", @"onCarPlayBrowse" ];
 }
 
 - (void)startObserving {
   _hasListeners = YES;
-  [self flushPendingEvents];
+  if (_pendingPlayPayload != nil) {
+    [self sendEventWithName:@"onCarPlayPlay" body:_pendingPlayPayload];
+    _pendingPlayPayload = nil;
+  }
 }
 
 - (void)stopObserving {
   _hasListeners = NO;
-}
-
-- (void)flushPendingEvents {
-  if (!_hasListeners) {
-    return;
-  }
-
-  if (_pendingPlayPayload != nil) {
-    [self sendEventWithName:@"onCarPlayPlay" body:_pendingPlayPayload];
-    [self sendEventWithName:@"onCarPlayPlayLove" body:_pendingPlayPayload];
-    _pendingPlayPayload = nil;
-  }
-
-  if (_pendingWake) {
-    [self sendEventWithName:@"onCarPlayWake" body:nil];
-    _pendingWake = NO;
-  }
-
-  if (_pendingRefreshList) {
-    [self sendEventWithName:@"onCarPlayRefreshList" body:nil];
-    _pendingRefreshList = NO;
-  }
 }
 
 - (void)dispatchPlayAtListKey:(NSString *)listKey index:(NSInteger)index musicId:(NSString *)musicId {
@@ -83,25 +78,15 @@ RCT_EXPORT_MODULE();
   };
 
   if (_hasListeners) {
+    // JS handles all three lists here and requests Now Playing after starting playback.
     [self sendEventWithName:@"onCarPlayPlay" body:body];
-    if ([listKey isEqualToString:LXCarPlayListKeyLove]) {
-      [self sendEventWithName:@"onCarPlayPlayLove" body:body];
-    }
   } else {
     _pendingPlayPayload = body;
-  }
-
-  if (@available(iOS 14.0, *)) {
-    [[LXCarPlayManager sharedManager] showNowPlayingTab];
   }
 }
 
 - (void)handleCarPlayDidConnect {
   dispatch_async(dispatch_get_main_queue(), ^{
-    if (@available(iOS 14.0, *)) {
-      [[LXCarPlayManager sharedManager] reloadCarPlayUI];
-    }
-
     UIApplication *application = [UIApplication sharedApplication];
     __block UIBackgroundTaskIdentifier backgroundTask = UIBackgroundTaskInvalid;
     backgroundTask = [application beginBackgroundTaskWithName:@"LXCarPlayWakeJS"
@@ -110,12 +95,9 @@ RCT_EXPORT_MODULE();
                                             backgroundTask = UIBackgroundTaskInvalid;
                                           }];
 
+    // Cold launches sync when JS registers. A running JS host needs only one wake event.
     if (self->_hasListeners) {
       [self sendEventWithName:@"onCarPlayWake" body:nil];
-      [self sendEventWithName:@"onCarPlayRefreshList" body:nil];
-    } else {
-      self->_pendingWake = YES;
-      self->_pendingRefreshList = YES;
     }
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -130,6 +112,13 @@ RCT_EXPORT_MODULE();
   dispatch_async(dispatch_get_main_queue(), ^{
     [[LXCarPlayManager sharedManager] setListItems:items forListKey:listKey];
   });
+}
+
+RCT_EXPORT_METHOD(updateRecommendationPage:(NSString *)pageId sections:(NSArray *)sections)
+{
+  if (@available(iOS 14.0, *)) {
+    [[LXCarPlayManager sharedManager] updateRecommendationPage:pageId sections:sections];
+  }
 }
 
 RCT_EXPORT_METHOD(updateLoveList:(NSArray *)items)
@@ -160,7 +149,7 @@ RCT_EXPORT_METHOD(showNowPlayingTab)
 {
   dispatch_async(dispatch_get_main_queue(), ^{
     if (@available(iOS 14.0, *)) {
-      [[LXCarPlayManager sharedManager] showNowPlayingTab];
+      [[LXCarPlayManager sharedManager] showNowPlaying];
     }
   });
 }

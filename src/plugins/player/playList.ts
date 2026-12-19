@@ -30,25 +30,31 @@ const resolveMetadataDuration = (duration: number) => {
 }
 
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, lyric?: string, force = false) => {
+  if (Platform.OS === 'ios' && !global.lx.playerTrackId) return
+  const generation = state.generation
   const prevIsPlaying = state.isPlaying
   state.isPlaying = isPlay
   if (force) {
     const duration = resolveMetadataDuration(await getTrackDuration())
+    if (generation !== state.generation) return
     state.prevDuration = duration
     delayUpdateMusicInfo(musicInfo, lyric, isPlay)
     return
   }
   if (!force && isPlay == prevIsPlaying) {
     const duration = resolveMetadataDuration(await getTrackDuration())
+    if (generation !== state.generation) return
     if (state.prevDuration != duration) {
       state.prevDuration = duration
       const trackInfo = await getCurrentTrack()
+      if (generation !== state.generation) return
       if (trackInfo && musicInfo) {
         delayUpdateMusicInfo(musicInfo, lyric, isPlay)
       }
     }
   } else {
     const [duration, trackInfo] = await Promise.all([getTrackDuration(), getCurrentTrack()])
+    if (generation !== state.generation) return
     state.prevDuration = resolveMetadataDuration(duration)
     if (trackInfo && musicInfo) {
       delayUpdateMusicInfo(musicInfo, lyric, isPlay)
@@ -81,6 +87,7 @@ export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: num
 // let musicId = null
 // let duration = 0
 const updateMetaInfo = async(mInfo: LX.Player.MusicInfo, lyric?: string, isPlaying = state.isPlaying) => {
+  const generation = state.generation
   console.log('updateMetaInfo', lyric)
   const isShowNotificationImage = settingState.setting['player.isShowNotificationImage']
   // const mInfo = formatMusicInfo(musicInfo)
@@ -101,7 +108,7 @@ const updateMetaInfo = async(mInfo: LX.Player.MusicInfo, lyric?: string, isPlayi
   let singer: string
   let album: string | undefined
   if (Platform.OS == 'ios') {
-    name = formatNowPlayingTitleLine(mInfo.name ?? 'Unknow', mInfo.singer ?? '')
+    name = formatNowPlayingTitleLine(mInfo.name ?? 'Unknow', settingState.setting['player.isShowBluetoothLyric'] ? mInfo.singer : undefined)
     // 控制中心的标准副标题始终保留歌手；启用蓝牙歌词时，逐行更新会
     // 临时覆盖 artist 字段为歌词，未启用/无当前歌词时不能把它写成空值。
     singer = lyric ?? mInfo.singer ?? ''
@@ -125,7 +132,7 @@ const updateMetaInfo = async(mInfo: LX.Player.MusicInfo, lyric?: string, isPlayi
       ? await getNativeFlacPosition().catch(() => 0)
       : await getAccuratePosition().catch(() => 0),
   }
-  await updateCurrentTrackMetadata(metadata)
+  if (generation === state.generation) await updateCurrentTrackMetadata(metadata)
 }
 
 
@@ -141,6 +148,7 @@ const debounceUpdateMetaInfoTools = {
     let _lyric: string | undefined
     let _isPlaying: boolean | undefined
     return (musicInfo: LX.Player.MusicInfo, lyric?: string, isPlaying?: boolean) => {
+      const generation = state.generation
       // console.log('debounceUpdateMetaInfoTools', musicInfo)
       if (timer) {
         BackgroundTimer.clearTimeout(timer)
@@ -162,7 +170,7 @@ const debounceUpdateMetaInfoTools = {
           _musicInfo = null
           _lyric = undefined
           _isPlaying = undefined
-          if (!musicInfo) return
+          if (!musicInfo || generation !== state.generation) return
           // isDelayRun = false
           void fn(musicInfo, lyric, isPlaying)
         }, 500)
@@ -178,10 +186,11 @@ const debounceUpdateMetaInfoTools = {
   },
   init() {
     return this.debounce(async(musicInfo: LX.Player.MusicInfo, lyric?: string, isPlaying?: boolean) => {
+      const generation = state.generation
       this.musicInfo = musicInfo
       return this.updateMetaPromise.then(() => {
         // console.log('run')
-        if (this.musicInfo?.id === musicInfo.id) {
+        if (generation === state.generation && this.musicInfo?.id === musicInfo.id) {
           this.updateMetaPromise = updateMetaInfo(musicInfo, lyric, isPlaying)
         }
       })

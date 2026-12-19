@@ -35,6 +35,7 @@ const normalizeTrackArtwork = (pic?: string | null): string | undefined => {
 export const trackPlayerState = {
   isPlaying: false,
   prevDuration: -1,
+  generation: 0,
 }
 
 const NativeTrackPlayerModule = NativeModules.TrackPlayerModule as {
@@ -144,6 +145,7 @@ export const getTrackDuration = async() => {
 }
 
 export const clearTracks = () => {
+  trackPlayerState.generation++
   list.length = 0
   trackPlayerState.isPlaying = false
   trackPlayerState.prevDuration = -1
@@ -190,10 +192,12 @@ export const ensureCurrentTrackMetadata = (metadata: {
   playbackRate?: number
 }) => {
   void (async() => {
+    const generation = trackPlayerState.generation
     const targetMetadata = Platform.OS == 'ios' ? formatIOSNowPlayingMetadata(metadata) : metadata
     const delays = Platform.OS == 'ios' ? [0, 160, 420, 900] : [0]
     for (const delay of delays) {
       if (delay) await wait(delay)
+      if (generation !== trackPlayerState.generation || (delay && trackPlayerState.isPlaying)) return
       await updateCurrentTrackMetadata(targetMetadata)
     }
   })()
@@ -229,17 +233,23 @@ export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Pla
 }
 
 export const loadTrackPlayerResource = async(musicInfo: LX.Player.PlayMusic, url: string, time: number, shouldAutoStart: boolean) => {
+  const generation = trackPlayerState.generation
   const tracks = buildTracks(musicInfo, url)
   const track = tracks[0]
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
+  await TrackPlayer.add(tracks)
+  if (generation !== trackPlayerState.generation) return
+  list.push(...tracks)
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
+  if (generation !== trackPlayerState.generation) return
   const trackIndex = queue.findIndex(t => t.id == track.id)
   if (trackIndex < 0) throw new Error('播放队列没有写入当前歌曲')
   await TrackPlayer.skip(trackIndex)
+  if (generation !== trackPlayerState.generation) return
   global.lx.playerTrackId = track.id
 
   if (!isTempTrack(track.id as string)) {
     if (time) await seekToTime(time)
+    if (generation !== trackPlayerState.generation) return
     if (!shouldAutoStart) {
       await TrackPlayer.pause()
     } else {
@@ -248,6 +258,7 @@ export const loadTrackPlayerResource = async(musicInfo: LX.Player.PlayMusic, url
     }
   }
 
+  if (generation !== trackPlayerState.generation) return
   if (queue.length > tracks.length) {
     const removeCount = queue.length - tracks.length
     void TrackPlayer.remove(Array(removeCount).fill(null).map((_, i) => i)).then(() => list.splice(0, list.length - removeCount))

@@ -4,6 +4,7 @@ import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
 import { fixNewMusicInfoQuality } from '@/utils'
 import { saveListPrevSelectId } from '@/utils/data'
+import { getListMusicSync } from '@/utils/listManage'
 import { playList } from '@/core/player/player'
 import { clearPlayedList } from '@/core/player/playedList'
 
@@ -30,11 +31,15 @@ export const playOnlineList = async (listId: string, list: LX.Music.MusicInfoOnl
     });
   }
   
-  await overwriteListMusics(LIST_IDS.TEMP, [...list])
-  await setTempList(listId, list)
+  // 同一页继续点歌时直接复用队列。换榜、追加分页或歌曲对象更新后再重建。
+  const queue = getListMusicSync(LIST_IDS.TEMP)
+  if (listState.tempListMeta.id !== listId || queue.length !== list.length ||
+      list.some((song, i) => queue[i] !== song)) {
+    await setTempList(listId, [...list])
+  }
   clearPlayedList()
   setActiveList(LIST_IDS.TEMP)
-  if (!isSkipPlay) void playList(LIST_IDS.TEMP, index)
+  if (!isSkipPlay) await playList(LIST_IDS.TEMP, index)
 }
 
 

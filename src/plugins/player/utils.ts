@@ -1,7 +1,7 @@
 import TrackPlayer, { Capability, RepeatMode, State } from 'react-native-track-player'
 import BackgroundTimer from 'react-native-background-timer'
 import { playMusic as handlePlayMusic } from './playList'
-import { destroyTrackPlayerCore } from './trackPlayerCore'
+import { clearTracks, destroyTrackPlayerCore } from './trackPlayerCore'
 import { existsFile, moveFile, privateStorageDirectoryPath, temporaryDirectoryPath } from '@/utils/fs'
 import { toast } from '@/utils/tools'
 import { NativeModules, Platform } from 'react-native'
@@ -192,6 +192,7 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
 })
 
 export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, duration?: number, quality?: LX.Quality | null) => {
+  if (Platform.OS === 'ios') return handlePlayMusic(musicInfo, url, duration ?? 0, quality)
   playMusic(musicInfo, url, duration ?? 0, quality)
 }
 
@@ -214,6 +215,11 @@ export const setStop = async() => {
   if (Platform.OS == 'ios' && isNativeFlacActive()) {
     global.lx.playerTrackId = ''
     return stopNativeFlacPlayback()
+  }
+  if (Platform.OS == 'ios') {
+    // SwiftAudioEx.stop() 清空原生队列，下一次入队从索引 0 开始。
+    clearTracks()
+    global.lx.playerTrackId = ''
   }
   await TrackPlayer.stop()
   if (Platform.OS != 'ios' && !isEmpty()) await TrackPlayer.skipToNext()

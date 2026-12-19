@@ -5,20 +5,11 @@ import Text from '@/components/common/Text'
 import { SvgIcon } from '@/components/common/SvgIcon'
 import { useTheme } from '@/store/theme/hook'
 import { navigations } from '@/navigation'
-import { getBoardsList } from '@/core/leaderboard'
-import { getList } from '@/core/songlist'
+import { getHomeRecommendations, recommendationSources as SOURCES } from '@/core/recommendations'
 import { saveLeaderboardSetting } from '@/utils/data'
-import musicSdk from '@/utils/musicSdk'
 import { createStyle, toast } from '@/utils/tools'
 import type { BoardItem } from '@/store/leaderboard/state'
 import type { ListInfoItem } from '@/store/songlist/state'
-
-const SOURCES: Array<{ id: LX.OnlineSource, name: string }> = [
-  { id: 'tx', name: '企鹅音乐' },
-  { id: 'wy', name: '网易音乐' },
-  { id: 'kg', name: '酷狗音乐' },
-  { id: 'kw', name: '酷我音乐' },
-]
 
 const DAILY_NAV: Partial<Record<LX.OnlineSource, 'nav_daily_rec' | 'nav_tx_daily_rec' | 'nav_kg_daily_rec'>> = {
   tx: 'nav_tx_daily_rec',
@@ -26,11 +17,6 @@ const DAILY_NAV: Partial<Record<LX.OnlineSource, 'nav_daily_rec' | 'nav_tx_daily
 }
 
 const BOARD_COLORS = ['#6d5efc', '#4c8dff', '#2fbf9b', '#f08a3c']
-
-const sortIdOf = (source: LX.OnlineSource) => {
-  const sortList = (musicSdk as any)[source]?.songList?.sortList as Array<{ id: string | number }> | undefined
-  return String(sortList?.[0]?.id ?? '')
-}
 
 export default () => {
   const theme = useTheme()
@@ -49,13 +35,10 @@ export default () => {
       setBoards([])
       setPlaylists([])
     }
-    Promise.all([
-      getBoardsList(source).catch(() => [] as BoardItem[]),
-      getList(source, '', sortIdOf(source), 1).catch(() => null),
-    ]).then(([boardList, listInfo]) => {
+    getHomeRecommendations(source, refresh).then(({ boards, playlists }) => {
       if (requestIdRef.current !== requestId) return
-      setBoards(boardList.slice(0, 4))
-      setPlaylists((listInfo?.list ?? []).slice(0, 12))
+      setBoards(boards)
+      setPlaylists(playlists)
     }).finally(() => {
       if (requestIdRef.current !== requestId) return
       setLoading(false)

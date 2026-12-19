@@ -8,6 +8,8 @@ import {
 } from '@/utils/nativeModules/userApi'
 import { log, setUserApiList, setUserApiStatus } from '@/core/userApi'
 import settingState from '@/store/setting/state'
+import playerState from '@/store/player/state'
+import { Platform } from 'react-native'
 import BackgroundTimer from 'react-native-background-timer'
 import { fetchData } from './request'
 import { getUserApiList } from '@/utils/data'
@@ -174,6 +176,11 @@ export default async (setting: LX.AppSetting) => {
                           : (extraQuality || type)
                         
                         const url = res.data.url
+                        // 点播时直接使用插件返回的音质，避免为了估算文件大小多等一次网络请求。
+                        if (Platform.OS === 'ios' && global.lx.gettingUrlId && playerState.musicInfo.name === songInfo.name &&
+                            playerState.musicInfo.singer === songInfo.singer) {
+                          return { type: actualQuality, url }
+                        }
                         if (url) {
                           const urlLower = url.toLowerCase()
                           const urlExtension = urlLower.split('.').pop() || ''

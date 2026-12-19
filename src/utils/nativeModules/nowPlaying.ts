@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from 'react-native'
 
 type NowPlayingInfoMetadata = {
+  isLoading?: boolean
   title?: string
   artist?: string
   album?: string

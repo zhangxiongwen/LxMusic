@@ -35,6 +35,8 @@ export const initUnifiedPlayerController = () => {
   }
 
   const startLoadingTimeout = () => {
+    // iOS 的缓冲超时和播放失败统一由 playerEvent 处理，避免同一次失败并发刷新两次。
+    if (Platform.OS == 'ios') return
     clearLoadingTimeout()
     loadingTimeout = setTimeout(() => {
       if (prevTimeoutId == playerState.musicInfo.id) {
@@ -177,9 +179,10 @@ export const initUnifiedPlayerController = () => {
         if (global.lx.isPlayedStop) void handleExitApp('Timeout Exit')
         break
       case 'error':
+        if (Platform.OS == 'ios' && !isPlaybackRequested()) break
         global.app_event.error()
         global.app_event.playerError()
-        handleControllerError()
+        if (Platform.OS != 'ios') handleControllerError()
         break
       case 'trackChanged':
         global.lx.playerTrackId = event.trackId

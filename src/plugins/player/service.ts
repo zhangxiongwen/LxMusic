@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-misused-promises */
 import TrackPlayer, { Event as TPEvent } from 'react-native-track-player'
+import { Platform } from 'react-native'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
 import { markTimeoutExitInteraction } from '@/core/player/timeoutExit'
 import { initUnifiedPlayerController } from './controller'
@@ -29,17 +30,17 @@ const registerPlaybackService = async() => {
     void pause()
   })
 
-  TrackPlayer.addEventListener(TPEvent.RemoteNext, () => {
-    // console.log('remote-next')
-    markTimeoutExitInteraction()
-    void playNext()
-  })
-
-  TrackPlayer.addEventListener(TPEvent.RemotePrevious, () => {
-    // console.log('remote-previous')
-    markTimeoutExitInteraction()
-    void playPrev()
-  })
+  // iOS 由 UtilsModule 的 remote-command 处理切歌，重复监听会一次跳过两首。
+  if (Platform.OS !== 'ios') {
+    TrackPlayer.addEventListener(TPEvent.RemoteNext, () => {
+      markTimeoutExitInteraction()
+      void playNext()
+    })
+    TrackPlayer.addEventListener(TPEvent.RemotePrevious, () => {
+      markTimeoutExitInteraction()
+      void playPrev()
+    })
+  }
 
   TrackPlayer.addEventListener(TPEvent.RemoteStop, () => {
     // console.log('remote-stop')

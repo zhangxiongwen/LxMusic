@@ -9,6 +9,8 @@ import {
 import { langS2T, toNewMusicInfo, toOldMusicInfo } from '@/utils'
 import { assertApiSupport } from '@/utils/tools'
 import settingState from '@/store/setting/state'
+import playerState from '@/store/player/state'
+import { Platform } from 'react-native'
 import { requestMsg } from '@/utils/message'
 import BackgroundTimer from 'react-native-background-timer'
 import { apis } from '@/utils/musicSdk/api-source'
@@ -823,7 +825,15 @@ export const handleGetOnlineMusicUrl = async ({
     return { url: cachedUrl, musicInfo, quality: targetQuality, isFromCache: true }
   }
 
+  const currentSong = playerState.playMusicInfo.musicInfo
+  const isCurrent = () => !!global.lx.gettingUrlId && !global.lx.isPlayedStop &&
+    currentSong?.id === musicInfo.id && playerState.playMusicInfo.musicInfo === currentSong
+  const canMatch = Platform.OS === 'ios' && musicInfo.source === 'tx' && allowToggleSource &&
+    settingState.setting['player.enableAutoToggleSource'] &&
+    settingState.setting['player.failureStrategy']?.includes('togglePlatform') && isCurrent()
+  let finished = false
   const tryGetMusicUrlWithFallback = async (qualities: LX.Quality[]): Promise<{ url: string; type: LX.Quality }> => {
+    if (finished || (canMatch && !isCurrent())) throw new Error(requestMsg.cancelRequest)
     if (qualities.length === 0) {
       throw new Error('no available quality')
     }
@@ -874,12 +884,34 @@ export const handleGetOnlineMusicUrl = async ({
     ? sortedQualities.slice(startIndex) 
     : sortedQualities
 
-  return tryGetMusicUrlWithFallback(fallbackQualities)
-    .then(({ url, type }) => {
-      return { musicInfo, url, quality: type, isFromCache: false }
-    })
+  const primary = tryGetMusicUrlWithFallback(fallbackQualities)
+    .then(({ url, type }) => ({ musicInfo, url, quality: type, isFromCache: false }))
+
+  // 企鹅接口偶尔会逐档超时。只在当前点播仍在等待、且用户允许换平台时，
+  // 用同一插件并行尝试一个同名、同歌手、同时长、同音质的版本。
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const getMatchedUrl = async() => {
+    if (finished || !isCurrent()) return primary
+    const matches = await getOtherSource(musicInfo)
+    const match = matches.find(item => item.source !== musicInfo.source && item.name === musicInfo.name &&
+      item.singer === musicInfo.singer && item.interval && item.interval === musicInfo.interval &&
+      item.meta._qualitys[targetQuality] && global.lx.qualityList[item.source]?.includes(targetQuality))
+    if (!match || finished || !isCurrent()) return primary
+    const { url, type } = await musicSdk[match.source].getMusicUrl(toOldMusicInfo(match), targetQuality).promise
+    if (!url || type !== targetQuality || finished || !isCurrent()) return primary
+    return { musicInfo: match, url, quality: type, isFromCache: false }
+  }
+  const result = canMatch ? Promise.race([
+    primary,
+    new Promise<void>(resolve => { timer = setTimeout(resolve, 1500) })
+      .then(getMatchedUrl).catch(() => primary),
+  ]) : primary
+  return result.finally(() => {
+    finished = true
+    clearTimeout(timer)
+  })
     .catch(async (err: any) => {
-      if (!allowToggleSource) {
+      if (!allowToggleSource || (canMatch && !isCurrent())) {
         throw err
       }
 

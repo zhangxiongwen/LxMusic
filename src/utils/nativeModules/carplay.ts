@@ -6,6 +6,16 @@ export type CarPlayListItem = {
   singer: string
 }
 
+export type RecommendationRow = {
+  name: string
+  detail?: string
+  symbol?: string
+  action?: 'open' | 'select' | 'play' | 'more' | 'retry' | 'refresh'
+  id?: string
+}
+
+export type RecommendationSection = { title?: string, rows: RecommendationRow[] }
+
 export const CARPLAY_LIST_KEYS = {
   love: 'love',
   default: 'default',
@@ -13,6 +23,7 @@ export const CARPLAY_LIST_KEYS = {
 } as const
 
 type CarPlayModuleType = NativeModule & {
+  updateRecommendationPage: (pageId: string, sections: RecommendationSection[]) => void
   updateLoveList: (items: CarPlayListItem[]) => void
   updateDefaultList: (items: CarPlayListItem[]) => void
   updateHistoryList: (items: CarPlayListItem[]) => void

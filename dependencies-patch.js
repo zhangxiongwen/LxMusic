@@ -1626,6 +1626,27 @@ const patchTrackPlayerSoundEffectRefresh = async() => {
         soundEffectTapProcessor = processor
     }
 
+    // A rejected stream can fail the item while AVPlayer itself remains ready.
+    private var itemStatusObservation: NSKeyValueObservation?
+    private weak var observedPlaybackItem: AVPlayerItem?
+
+    private func observePlaybackFailure() {
+        let current = player.currentPlayerItem
+        guard observedPlaybackItem !== current else { return }
+        itemStatusObservation?.invalidate()
+        observedPlaybackItem = current
+        itemStatusObservation = current?.observe(\\.status, options: [.initial, .new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            DispatchQueue.main.async { [weak self, weak item] in
+                guard let self = self, let item = item, self.player.currentPlayerItem === item,
+                      self.itemStatusObservation != nil else { return }
+                self.itemStatusObservation?.invalidate()
+                self.itemStatusObservation = nil
+                self.handleAudioPlayerFailed(error: item.error)
+            }
+        }
+    }
+
     // MARK: - QueuedAudioPlayer Event Handlers`,
   })
 
@@ -1633,6 +1654,7 @@ const patchTrackPlayerSoundEffectRefresh = async() => {
     filePath,
     pattern: /func handleAudioPlayerStateChange\(state: AVPlayerWrapperState\) \{[\s\S]*?\n\s{4}\}/,
     replacement: `func handleAudioPlayerStateChange(state: AVPlayerWrapperState) {
+        DispatchQueue.main.async { [weak self] in self?.observePlaybackFailure() }
         refreshSoundEffectAudioMixOnMainThread()
         sendEvent(withName: "playback-state", body: ["state": state.rawValue])
         postLifecycleEvent("state", state: state)

@@ -7,11 +7,11 @@ import {
   setResource,
   setStop, initTrackInfo,
 } from '@/plugins/player'
-import { setIsPlay, setIsProgressing, setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
+import { isPlaybackRequested, setIsPlay, setIsProgressing, setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { getList, setPlayMusicInfo, setMusicInfo, setPlayListId } from '@/core/player/playInfo'
-import { syncNowPlayingMetadata } from '@/core/player/nowPlaying'
+import { prepareNowPlaying, syncNowPlayingMetadata } from '@/core/player/nowPlaying'
 import { setNowPlayTime, setMaxplayTime } from '@/core/player/progress'
 import { syncToTime as lrcSyncToTime } from '@/plugins/lyric'
 import { clearPlayedList, addPlayedList, removePlayedList } from '@/core/player/playedList'
@@ -89,8 +89,7 @@ const FAILURE_TOGGLE_PLATFORM_PRIORITY: Record<string, number> = {
 const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.ListItem): boolean => {
   return (
     createGettingUrlId(curMusicInfo) != global.lx.gettingUrlId ||
-    curMusicInfo.id != playerState.playMusicInfo.musicInfo?.id ||
-    playerState.isPlay
+    curMusicInfo.id != playerState.playMusicInfo.musicInfo?.id
   )
 }
 
@@ -447,18 +446,18 @@ const getMusicPlayUrl = async (
     })
   })
     .then((url) => {
-      if (global.lx.isPlayedStop) return null
+      if (global.lx.isPlayedStop || !isPlaybackRequested()) return null
       // 只在切到了另一首歌、或这次取地址已经被新请求取代时丢掉结果。
       // 不能因为 isPlay 仍为 true 就丢掉：点播放时状态往往还没被停掉的回调改掉，
       // 缓存地址会立刻返回，结果被判成过期，播放器就一直停在「音频加载出错」。
-      if (createGettingUrlId(musicInfo) != global.lx.gettingUrlId) return null
-      if (musicInfo.id != playerState.playMusicInfo.musicInfo?.id) return null
+      if (diffCurrentMusicInfo(musicInfo)) return null
 
       return url
     })
     .catch(async (err) => {
       if (
         global.lx.isPlayedStop ||
+        !isPlaybackRequested() ||
         diffCurrentMusicInfo(musicInfo) ||
         err.message == requestMsg.cancelRequest
       )
@@ -466,8 +465,9 @@ const getMusicPlayUrl = async (
 
       if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
 
-      return executeFailureStrategy(musicInfo, isRefresh, err)
-    }) as unknown as Promise<string | null>
+      const fallback = await executeFailureStrategy(musicInfo, isRefresh, err)
+      return fallback?.url ?? null
+    })
 }
 
 export const setMusicUrl = (
@@ -481,7 +481,7 @@ export const setMusicUrl = (
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
   void getMusicPlayUrl(musicInfo, isRefresh)
     .then((url) => {
-      if (!url) return
+      if (!url || !isPlaybackRequested()) return
       const currentMusicInfo = playerState.playMusicInfo.musicInfo
       if (musicInfo.id === currentMusicInfo?.id) {
         global.lx.gettingUrlId = ''
@@ -651,7 +651,9 @@ export const handlePlay = async () => {
   void setStop()
   global.app_event.pause()
   setIsPlay(true)
+  const metadataReady = prepareNowPlaying(musicInfo)
   startPlay(musicInfo)
+  await metadataReady
 }
 
 /**

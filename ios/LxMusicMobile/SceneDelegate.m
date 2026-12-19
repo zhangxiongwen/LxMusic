@@ -12,10 +12,16 @@
   }
 
   UIWindowScene *windowScene = (UIWindowScene *)scene;
-  self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
-
   AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
-  appDelegate.window = self.window;
+  // React Native Navigation retains the window created during a CarPlay-first launch.
+  self.window = appDelegate.window;
+  if (self.window == nil) {
+    self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
+    appDelegate.window = self.window;
+  } else if (self.window.windowScene != windowScene) {
+    self.window.windowScene = windowScene;
+    self.window.frame = windowScene.coordinateSpace.bounds;
+  }
   [appDelegate bootstrapReactNativeNavigationIfNeeded];
   [self.window makeKeyAndVisible];
 }

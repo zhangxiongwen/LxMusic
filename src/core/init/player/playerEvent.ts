@@ -1,5 +1,6 @@
 import { playNext, setMusicUrl, executeFailureStrategy, clearPlayFailCounts } from '@/core/player/player'
-import { setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
+import { Platform } from 'react-native'
+import { isPlaybackRequested, setPlaybackRequested, setStatusText } from '@/core/player/playStatus'
 import { getPosition, isEmpty, setStop, setResource } from '@/plugins/player'
 import { getCurrentTrack } from '@/plugins/player/playList'
 import { isActive } from '@/utils/tools'
@@ -54,6 +55,7 @@ export default () => {
   }
 
   const handleWating = () => {
+    if (Platform.OS == 'ios' && !loadingTimeout) startLoadingTimeout()
     setStatusText(global.i18n.t('player__buffering'))
   }
 
@@ -63,30 +65,42 @@ export default () => {
     clearLoadingTimeout()
     if (global.lx.isPlayedStop) return
 
+    const currentMusicInfo = playerState.playMusicInfo.musicInfo
+    if (Platform.OS == 'ios') {
+      if (!isPlaybackRequested() || global.lx.gettingUrlId) return
+      // 即使刚缓存的签名也可能已失效。首次失败直接重取同一首，保留已有进度。
+      if (retryNum === 0 && currentMusicInfo && !('progress' in currentMusicInfo) && currentMusicInfo.source !== 'local') {
+        retryNum++
+        setMusicUrl(currentMusicInfo, true)
+        return
+      }
+    }
+
     if (settingState.setting['player.enableFailureStrategy'] && playerState.playMusicInfo.musicInfo && retryNum < 2) {
       if (retryNum === 0) setStatusText('音频加载失败，进行3次重试')
       let musicInfo = playerState.playMusicInfo.musicInfo
       void getPosition()
         .then((position) => { if (position) setNowPlayTime(position) })
         .finally(() => {
-          if (playerState.playMusicInfo.musicInfo !== musicInfo) return
+          if (playerState.playMusicInfo.musicInfo !== musicInfo || !isPlaybackRequested()) return
           retryNum++
           setMusicUrl(playerState.playMusicInfo.musicInfo, true)
         })
       return
     }
 
-    const currentMusicInfo = playerState.playMusicInfo.musicInfo
     if (currentMusicInfo && strategyRetryCount < 3) {
       setStatusText('进行播放失败策略')
       strategyRetryCount++
       if (!triedUrls) triedUrls = new Set()
       void getCurrentTrack()
         .then((track: any) => {
+          if (currentMusicInfo !== playerState.playMusicInfo.musicInfo || !isPlaybackRequested()) return null
           if (track?.url) triedUrls!.add(track.url)
           return executeFailureStrategy(currentMusicInfo, true, new Error('Playback failed'), triedUrls ?? undefined, strategyStartIndex)
         })
         .then((result) => {
+          if (currentMusicInfo !== playerState.playMusicInfo.musicInfo || !isPlaybackRequested()) return
           if (result) {
             strategyStartIndex = result.index + 1
             setResource(currentMusicInfo, result.url, playerState.progress.nowPlayTime)
@@ -100,6 +114,7 @@ export default () => {
           }
         })
         .catch(() => {
+          if (currentMusicInfo !== playerState.playMusicInfo.musicInfo || !isPlaybackRequested()) return
           triedUrls = null
           strategyStartIndex = 0
           global.lx.playerError = true
@@ -124,6 +139,7 @@ export default () => {
   }
 
   const handleSetPlayInfo = () => {
+    clearLoadingTimeout()
     retryNum = 0
     strategyRetryCount = 0
     strategyStartIndex = 0
@@ -135,6 +151,8 @@ export default () => {
 
   global.app_event.on('playerLoadstart', handleLoadstart)
   global.app_event.on('playerPlaying', handlePlaying)
+  global.app_event.on('playerPause', clearLoadingTimeout)
+  global.app_event.on('playerEmptied', clearLoadingTimeout)
   global.app_event.on('playerWaiting', handleWating)
   global.app_event.on('playerEmptied', handleEmpied)
   global.app_event.on('playerError', handleError)
